@@ -1,0 +1,4 @@
+We are hiring a graduate software engineer with strong TypeScript and React experience.
+You will work in agile teams, write unit tests, and collaborate with designers.
+Knowledge of SQL, Docker, and CI pipelines is desirable.
+Excellent communication and problem-solving skills required.
