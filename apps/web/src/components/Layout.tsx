@@ -9,7 +9,7 @@ export function Layout() {
     <div className="shell">
       <header className="topbar no-print">
         <Link to="/" className="brand">
-          Student <span>Resume Lab</span>
+          Student Resume <span>Lab</span>
         </Link>
         {email ? (
           <nav className="nav">

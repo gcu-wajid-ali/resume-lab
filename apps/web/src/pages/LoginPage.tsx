@@ -26,6 +26,9 @@ export function LoginPage() {
 
   return (
     <div className="card login-hero">
+      <p className="brand" style={{ marginBottom: "0.75rem" }}>
+        Student Resume <span>Lab</span>
+      </p>
       <h1>Welcome back</h1>
       <p className="hint">
         Sign in to craft a graduate CV, tailor it to roles, and export Markdown or

@@ -105,9 +105,7 @@ function ProfileEditor({
                       id: crypto.randomUUID(),
                       institution: "",
                       degree: e.target.value,
-                      start: "",
-                      end: "",
-                      modules: [] as string[],
+                      highlights: [] as string[],
                     },
                   ];
             setLocal({ ...local, education });
@@ -128,7 +126,7 @@ function ProfileEditor({
               skills: [
                 {
                   id: local.skills[0]?.id ?? crypto.randomUUID(),
-                  label: "Core",
+                  category: local.skills[0]?.category ?? "Core",
                   items,
                 },
               ],

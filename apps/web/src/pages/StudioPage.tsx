@@ -14,6 +14,7 @@ export function StudioPage() {
     Array<{ id: string; label: string; createdAt: string }>
   >([]);
   const [aiSuggestion, setAiSuggestion] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -92,21 +93,33 @@ export function StudioPage() {
     applyLocal({ ...resume, sections });
   }
 
-  if (!resume) return <p>Loading CV…</p>;
+  async function runAi(fn: () => Promise<{ suggestion: string }>) {
+    setAiBusy(true);
+    try {
+      const { suggestion } = await fn();
+      setAiSuggestion(suggestion);
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  if (!resume) return <p className="hint">Loading CV…</p>;
 
   return (
-    <div>
-      <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1rem" }}>
+    <div className="studio-page">
+      <div className="studio-toolbar no-print">
         <input
+          className="studio-title-input"
           value={title}
+          aria-label="CV title"
           onChange={(e) => {
             setTitle(e.target.value);
             applyLocal({ ...resume, title: e.target.value });
           }}
-          style={{ font: "inherit", fontWeight: 600, flex: 1 }}
         />
         <select
           value={resume.templateId}
+          aria-label="Template"
           onChange={(e) =>
             applyLocal({ ...resume, templateId: e.target.value as TemplateId })
           }
@@ -117,18 +130,18 @@ export function StudioPage() {
             </option>
           ))}
         </select>
-        <a className="btn btn-ghost" href={api.markdownUrl(resume.id)}>
+        <a className="btn btn-ghost btn-sm" href={api.markdownUrl(resume.id)}>
           Export Markdown
         </a>
-        <Link className="btn btn-ghost" to={`/print/${resume.id}`} target="_blank">
+        <Link className="btn btn-ghost btn-sm" to={`/print/${resume.id}`} target="_blank">
           Print / PDF
         </Link>
-        <Link className="btn btn-ghost" to={`/analyse/${resume.id}`}>
-          Analyse
+        <Link className="btn btn-primary btn-sm" to={`/analyse/${resume.id}`}>
+          Analyse JD
         </Link>
         <button
           type="button"
-          className="btn btn-ghost"
+          className="btn btn-ghost btn-sm"
           onClick={async () => {
             const copy = await api.duplicateResume(resume.id);
             navigate(`/studio/${copy.id}`);
@@ -138,7 +151,7 @@ export function StudioPage() {
         </button>
         <button
           type="button"
-          className="btn btn-danger"
+          className="btn btn-danger btn-sm"
           onClick={async () => {
             await api.deleteResume(resume.id);
             navigate("/");
@@ -149,137 +162,162 @@ export function StudioPage() {
       </div>
 
       <div className="studio-layout">
-        <aside className="card no-print">
-          <h3>Sections</h3>
-          <ul className="section-list">
-            {resume.sectionOrder.map((sid) => {
-              const s = resume.sections.find((x) => x.id === sid);
-              if (!s) return null;
-              return (
-                <li key={sid}>
-                  <span style={{ flex: 1 }}>{s.title}</span>
-                  <button type="button" className="btn btn-ghost" onClick={() => moveSection(sid, -1)}>
-                    ↑
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => moveSection(sid, 1)}>
-                    ↓
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => toggleVisible(sid)}>
-                    {s.visible ? "Hide" : "Show"}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <h3>Snapshots</h3>
-          <ul className="section-list">
-            {snapshots.map((sn) => (
-              <li key={sn.id}>
+        <aside className="studio-rail no-print">
+          <div className="card rail-block">
+            <h3>Sections</h3>
+            <ul className="section-list">
+              {resume.sectionOrder.map((sid) => {
+                const s = resume.sections.find((x) => x.id === sid);
+                if (!s) return null;
+                return (
+                  <li key={sid}>
+                    <span className="sec-title">{s.title}</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => moveSection(sid, -1)}
+                      aria-label="Move up"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => moveSection(sid, 1)}
+                      aria-label="Move down"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => toggleVisible(sid)}
+                    >
+                      {s.visible ? "Hide" : "Show"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="card rail-block">
+            <h3>Snapshots</h3>
+            {snapshots.length === 0 ? (
+              <p className="hint">Created automatically before AI applies.</p>
+            ) : (
+              <ul className="section-list">
+                {snapshots.map((sn) => (
+                  <li key={sn.id}>
+                    <span className="sec-title hint">{sn.label}</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={async () => {
+                        const restored = await api.restoreSnapshot(resume.id, sn.id);
+                        setResume(restored);
+                        setSnapshots(await api.listSnapshots(resume.id));
+                      }}
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card rail-block">
+            <h3>AI assists</h3>
+            <p className="hint">Uses Groq when `GROQ_API_KEY` is set; otherwise a local stub.</p>
+            <div className="ai-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={aiBusy}
+                onClick={() =>
+                  void runAi(async () => {
+                    const first = resume.sections
+                      .flatMap((s) => {
+                        const c = s.content as { items?: Array<{ bullets?: string[] }> };
+                        return (c.items ?? []).flatMap((it) => it.bullets ?? []);
+                      })
+                      .find(Boolean);
+                    return api.aiRewriteBullet(
+                      first ?? "Collaborated on a team software project.",
+                    );
+                  })
+                }
+              >
+                Rewrite bullet
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={aiBusy}
+                onClick={() =>
+                  void runAi(() =>
+                    api.aiExpandProject("Student hackathon web application"),
+                  )
+                }
+              >
+                Expand project
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={aiBusy}
+                onClick={() => void runAi(() => api.aiDraftSummary())}
+              >
+                Draft summary
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={aiBusy}
+                onClick={() =>
+                  void runAi(() => api.aiCoverLetter(undefined, "Graduate role"))
+                }
+              >
+                Cover letter
+              </button>
+            </div>
+            {aiSuggestion ? (
+              <div className="ai-suggestion">
+                <p className="hint">Suggestion — review before applying</p>
+                <pre>{aiSuggestion}</pre>
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="btn btn-primary"
                   onClick={async () => {
-                    const restored = await api.restoreSnapshot(resume.id, sn.id);
-                    setResume(restored);
+                    const summarySection = resume.sections.find((s) => s.type === "summary");
+                    if (!summarySection) return;
+                    const updated = await api.aiApply({
+                      resumeId: resume.id,
+                      sectionId: summarySection.id,
+                      field: "summaryText",
+                      value: aiSuggestion,
+                    });
+                    setResume(updated);
+                    setAiSuggestion("");
                     setSnapshots(await api.listSnapshots(resume.id));
                   }}
                 >
-                  Restore
+                  Apply to summary
                 </button>
-                <span className="hint">{sn.label}</span>
-              </li>
-            ))}
-          </ul>
-          <h3>AI assists</h3>
-          <p className="hint">Suggestions only until you press Apply.</p>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={async () => {
-              const first = resume.sections
-                .flatMap((s) => {
-                  const c = s.content as { items?: Array<{ bullets?: string[] }> };
-                  return (c.items ?? []).flatMap((it) => it.bullets ?? []);
-                })
-                .find(Boolean);
-              const { suggestion } = await api.aiRewriteBullet(
-                first ?? "Collaborated on a team software project.",
-              );
-              setAiSuggestion(suggestion);
-            }}
-          >
-            Rewrite bullet
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={async () => {
-              const { suggestion } = await api.aiExpandProject(
-                "Student hackathon web application",
-              );
-              setAiSuggestion(suggestion);
-            }}
-          >
-            Expand project
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={async () => {
-              const { suggestion } = await api.aiDraftSummary();
-              setAiSuggestion(suggestion);
-            }}
-          >
-            Draft summary
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={async () => {
-              const { suggestion } = await api.aiCoverLetter(undefined, "Graduate role");
-              setAiSuggestion(suggestion);
-            }}
-          >
-            Cover letter
-          </button>
-          {aiSuggestion ? (
-            <AIApply
-              suggestion={aiSuggestion}
-              onApply={async () => {
-                const summarySection = resume.sections.find((s) => s.type === "summary");
-                if (!summarySection) return;
-                const updated = await api.aiApply({
-                  resumeId: resume.id,
-                  sectionId: summarySection.id,
-                  field: "summaryText",
-                  value: aiSuggestion,
-                });
-                setResume(updated);
-                setAiSuggestion("");
-              }}
-            />
-          ) : null}
+              </div>
+            ) : null}
+          </div>
         </aside>
-        <ResumePreview resume={resume} editable onEdit={handleEdit} />
-      </div>
-    </div>
-  );
-}
 
-function AIApply({
-  suggestion,
-  onApply,
-}: {
-  suggestion: string;
-  onApply: () => void;
-}) {
-  return (
-    <div className="card" style={{ marginTop: "0.75rem" }}>
-      <p className="hint">Suggestion (review before applying):</p>
-      <p>{suggestion}</p>
-      <button type="button" className="btn btn-primary" onClick={() => onApply()}>
-        Apply
-      </button>
+        <div className="preview-shell">
+          <div className="preview-meta no-print">
+            <span>Live preview · click text to edit</span>
+            <span>{resume.templateId}</span>
+          </div>
+          <ResumePreview resume={resume} editable onEdit={handleEdit} />
+        </div>
+      </div>
     </div>
   );
 }

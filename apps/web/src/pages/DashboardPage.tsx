@@ -19,7 +19,7 @@ export function DashboardPage() {
 
   return (
     <div>
-      <h1 style={{ fontFamily: "var(--serif)" }}>Your workspace</h1>
+      <h1 className="page-title">Your workspace</h1>
       <p className="hint">Signed in as {email}</p>
 
       {!ready ? (
@@ -47,7 +47,7 @@ export function DashboardPage() {
       {resumes.length === 0 ? (
         <p className="hint">No CVs yet — create one from your profile.</p>
       ) : (
-        <ul className="section-list">
+        <ul className="cv-list">
           {resumes.map((r) => (
             <li key={r.id}>
               <div style={{ flex: 1 }}>
