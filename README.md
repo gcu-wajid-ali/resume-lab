@@ -4,6 +4,8 @@ Full-stack **student CV builder**: onboarding wizard → five templates → inli
 
 Built as original portfolio work — **not** the AskHWU FAQ chatbot, and **not affiliated** with any university or employer.
 
+![Student Resume Lab — studio with live preview and AI assists](docs/ui-demo.png)
+
 ## Pitch
 
 Collect name, contact, degree, skills, projects, and experience in a wizard. Generate a resume from that profile, edit text **inline** on the live preview, switch among five templates without losing content, analyse a pasted job description, and export.
