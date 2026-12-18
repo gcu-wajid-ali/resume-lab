@@ -6,6 +6,29 @@ import { api } from "../api";
 import { ResumePreview } from "../components/ResumePreview";
 import { useDebouncedCallback } from "../useDebouncedCallback";
 
+type AiTarget = {
+  sectionId: string;
+  field: string;
+  /** Original text used when rewriting a bullet */
+  sourceText: string;
+  kind: "bullet" | "summary" | "other";
+};
+
+function collectBullets(
+  resume: Resume,
+): Array<{ sectionId: string; field: string; text: string }> {
+  const out: Array<{ sectionId: string; field: string; text: string }> = [];
+  for (const s of resume.sections) {
+    const c = s.content as { items?: Array<{ bullets?: string[]; highlights?: string[] }> };
+    (c.items ?? []).forEach((item, i) => {
+      (item.bullets ?? item.highlights ?? []).forEach((text, j) => {
+        out.push({ sectionId: s.id, field: `bullet:${i}:${j}`, text });
+      });
+    });
+  }
+  return out;
+}
+
 export function StudioPage() {
   const { id } = useParams<{ id: string }>();
   const [resume, setResume] = useState<Resume | null>(null);
@@ -15,6 +38,7 @@ export function StudioPage() {
   >([]);
   const [aiSuggestion, setAiSuggestion] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -93,17 +117,44 @@ export function StudioPage() {
     applyLocal({ ...resume, sections });
   }
 
-  async function runAi(fn: () => Promise<{ suggestion: string }>) {
+  function selectTarget(sectionId: string, field: string, currentText: string) {
+    const kind = field === "summaryText" ? "summary" : field.startsWith("bullet:") ? "bullet" : "other";
+    setAiTarget({ sectionId, field, sourceText: currentText, kind });
+  }
+
+  async function runAi(fn: () => Promise<{ suggestion: string }>, target?: AiTarget | null) {
     setAiBusy(true);
     try {
       const { suggestion } = await fn();
       setAiSuggestion(suggestion);
+      if (target) setAiTarget(target);
     } finally {
       setAiBusy(false);
     }
   }
 
+  async function applySuggestion() {
+    if (!resume || !aiSuggestion || !aiTarget) return;
+    if (aiTarget.kind === "other") return;
+    const updated = await api.aiApply({
+      resumeId: resume.id,
+      sectionId: aiTarget.sectionId,
+      field: aiTarget.field,
+      value: aiSuggestion,
+    });
+    setResume(updated);
+    setAiSuggestion("");
+    setSnapshots(await api.listSnapshots(resume.id));
+  }
+
   if (!resume) return <p className="hint">Loading CV…</p>;
+
+  const applyLabel =
+    aiTarget?.kind === "bullet"
+      ? "Apply to selected bullet"
+      : aiTarget?.kind === "summary"
+        ? "Apply to summary"
+        : "Select a bullet or summary first";
 
   return (
     <div className="studio-page">
@@ -229,25 +280,42 @@ export function StudioPage() {
 
           <div className="card rail-block">
             <h3>AI assists</h3>
-            <p className="hint">Uses Groq when `GROQ_API_KEY` is set; otherwise a local stub.</p>
+            <p className="hint">
+              Click a bullet or the summary on the preview, then run an assist. Uses Groq when
+              `GROQ_API_KEY` is set.
+            </p>
+            {aiTarget ? (
+              <p className="hint">
+                Selected: <strong>{aiTarget.kind}</strong>
+                {aiTarget.sourceText
+                  ? ` — “${aiTarget.sourceText.slice(0, 60)}${aiTarget.sourceText.length > 60 ? "…" : ""}”`
+                  : ""}
+              </p>
+            ) : (
+              <p className="hint">No selection yet.</p>
+            )}
             <div className="ai-actions">
               <button
                 type="button"
                 className="btn btn-ghost"
                 disabled={aiBusy}
-                onClick={() =>
-                  void runAi(async () => {
-                    const first = resume.sections
-                      .flatMap((s) => {
-                        const c = s.content as { items?: Array<{ bullets?: string[] }> };
-                        return (c.items ?? []).flatMap((it) => it.bullets ?? []);
-                      })
-                      .find(Boolean);
-                    return api.aiRewriteBullet(
-                      first ?? "Collaborated on a team software project.",
-                    );
-                  })
-                }
+                onClick={() => {
+                  const bullets = collectBullets(resume);
+                  const selected =
+                    aiTarget?.kind === "bullet"
+                      ? aiTarget
+                      : bullets[0]
+                        ? {
+                            sectionId: bullets[0].sectionId,
+                            field: bullets[0].field,
+                            sourceText: bullets[0].text,
+                            kind: "bullet" as const,
+                          }
+                        : null;
+                  const text =
+                    selected?.sourceText ?? "Collaborated on a team software project.";
+                  void runAi(() => api.aiRewriteBullet(text), selected);
+                }}
               >
                 Rewrite bullet
               </button>
@@ -267,7 +335,19 @@ export function StudioPage() {
                 type="button"
                 className="btn btn-ghost"
                 disabled={aiBusy}
-                onClick={() => void runAi(() => api.aiDraftSummary())}
+                onClick={() => {
+                  const summary = resume.sections.find((s) => s.type === "summary");
+                  const text = (summary?.content as { text?: string })?.text ?? "";
+                  const target = summary
+                    ? {
+                        sectionId: summary.id,
+                        field: "summaryText",
+                        sourceText: text,
+                        kind: "summary" as const,
+                      }
+                    : null;
+                  void runAi(() => api.aiDraftSummary(), target);
+                }}
               >
                 Draft summary
               </button>
@@ -289,21 +369,10 @@ export function StudioPage() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={async () => {
-                    const summarySection = resume.sections.find((s) => s.type === "summary");
-                    if (!summarySection) return;
-                    const updated = await api.aiApply({
-                      resumeId: resume.id,
-                      sectionId: summarySection.id,
-                      field: "summaryText",
-                      value: aiSuggestion,
-                    });
-                    setResume(updated);
-                    setAiSuggestion("");
-                    setSnapshots(await api.listSnapshots(resume.id));
-                  }}
+                  disabled={!aiTarget || aiTarget.kind === "other"}
+                  onClick={() => void applySuggestion()}
                 >
-                  Apply to summary
+                  {applyLabel}
                 </button>
               </div>
             ) : null}
@@ -312,10 +381,20 @@ export function StudioPage() {
 
         <div className="preview-shell">
           <div className="preview-meta no-print">
-            <span>Live preview · click text to edit</span>
+            <span>Live preview · click text to select &amp; edit</span>
             <span>{resume.templateId}</span>
           </div>
-          <ResumePreview resume={resume} editable onEdit={handleEdit} />
+          <ResumePreview
+            resume={resume}
+            editable
+            onEdit={handleEdit}
+            selectedTarget={
+              aiTarget
+                ? { sectionId: aiTarget.sectionId, field: aiTarget.field }
+                : null
+            }
+            onSelectTarget={selectTarget}
+          />
         </div>
       </div>
     </div>

@@ -5,6 +5,9 @@ type Props = {
   resume: Resume;
   editable?: boolean;
   onEdit?: (sectionId: string, field: string, value: string) => void;
+  /** Currently selected AI apply target (sectionId + field). */
+  selectedTarget?: { sectionId: string; field: string } | null;
+  onSelectTarget?: (sectionId: string, field: string, currentText: string) => void;
 };
 
 function orderedSections(resume: Resume): ResumeSection[] {
@@ -13,7 +16,13 @@ function orderedSections(resume: Resume): ResumeSection[] {
     .filter((s): s is ResumeSection => !!s && s.visible);
 }
 
-export function ResumePreview({ resume, editable, onEdit }: Props) {
+export function ResumePreview({
+  resume,
+  editable,
+  onEdit,
+  selectedTarget,
+  onSelectTarget,
+}: Props) {
   const tpl = resume.templateId as TemplateId;
   const sections = orderedSections(resume);
   const header = sections.find((s) => s.type === "header");
@@ -21,12 +30,17 @@ export function ResumePreview({ resume, editable, onEdit }: Props) {
 
   const headerContent = (header?.content ?? {}) as Record<string, string>;
 
-  const editProps = (sectionId: string, field: string) =>
+  const isSelected = (sectionId: string, field: string) =>
+    selectedTarget?.sectionId === sectionId && selectedTarget?.field === field;
+
+  const editProps = (sectionId: string, field: string, currentText: string) =>
     editable
       ? {
-          className: "editable",
+          className: `editable${isSelected(sectionId, field) ? " editable-selected" : ""}`,
           contentEditable: true,
           suppressContentEditableWarning: true,
+          onFocus: () => onSelectTarget?.(sectionId, field, currentText),
+          onClick: () => onSelectTarget?.(sectionId, field, currentText),
           onBlur: (e: FocusEvent<HTMLElement>) =>
             onEdit?.(sectionId, field, e.currentTarget.innerText),
         }
@@ -59,7 +73,7 @@ export function ResumePreview({ resume, editable, onEdit }: Props) {
         )}
         <ul>
           {(item.bullets ?? item.highlights ?? []).map((b, j) => (
-            <li key={j} {...editProps(section.id, `bullet:${i}:${j}`)}>
+            <li key={j} {...editProps(section.id, `bullet:${i}:${j}`, b)}>
               {b}
             </li>
           ))}
@@ -76,7 +90,7 @@ export function ResumePreview({ resume, editable, onEdit }: Props) {
           return (
             <section key={section.id}>
               <h2>{section.title}</h2>
-              <p {...editProps(section.id, "summaryText")}>{text}</p>
+              <p {...editProps(section.id, "summaryText", text)}>{text}</p>
             </section>
           );
         }
@@ -87,7 +101,9 @@ export function ResumePreview({ resume, editable, onEdit }: Props) {
           return (
             <section key={section.id}>
               <h2>{section.title}</h2>
-              <p {...editProps(section.id, "skillsText")}>{flat.join(" · ")}</p>
+              <p {...editProps(section.id, "skillsText", flat.join(" · "))}>
+                {flat.join(" · ")}
+              </p>
             </section>
           );
         }
@@ -132,10 +148,25 @@ export function ResumePreview({ resume, editable, onEdit }: Props) {
   return (
     <div className={`preview-pane template-${tpl}`}>
       <header>
-        <h1 {...editProps(header?.id ?? "", "fullName")}>
+        <h1
+          {...editProps(
+            header?.id ?? "",
+            "fullName",
+            headerContent.fullName || "Your name",
+          )}
+        >
           {headerContent.fullName || "Your name"}
         </h1>
-        <p className="hint" {...editProps(header?.id ?? "", "contact")}>
+        <p
+          className="hint"
+          {...editProps(
+            header?.id ?? "",
+            "contact",
+            [headerContent.email, headerContent.phone, headerContent.location]
+              .filter(Boolean)
+              .join(" · "),
+          )}
+        >
           {[headerContent.email, headerContent.phone, headerContent.location]
             .filter(Boolean)
             .join(" · ")}

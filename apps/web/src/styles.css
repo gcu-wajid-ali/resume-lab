@@ -462,6 +462,11 @@ a:hover {
   background: #fff;
 }
 
+.editable-selected {
+  outline: 2px solid var(--accent) !important;
+  background: rgba(14, 116, 144, 0.08) !important;
+}
+
 .template-classic h1 {
   font-family: var(--serif);
   font-size: 1.85rem;

@@ -540,15 +540,16 @@ app.post("/api/ai/apply", requireAuth, (req, res) => {
     if (body.data.field === "summaryText") {
       return { ...s, content: { ...s.content, text: body.data.value } };
     }
-    if (body.data.field === "bullet") {
-      const c = s.content as { items?: Array<{ bullets?: string[] }> };
-      // value format: itemIndex:bulletIndex:text handled client
-      const [itemIdx, bulletIdx, ...rest] = body.data.value.split(":");
-      const text = rest.join(":");
+    // field format: bullet:<itemIndex>:<bulletIndex>
+    if (body.data.field.startsWith("bullet:")) {
+      const parts = body.data.field.split(":");
+      const itemIdx = Number(parts[1]);
+      const bulletIdx = Number(parts[2]);
+      const c = s.content as { items?: Array<{ bullets?: string[]; highlights?: string[] }> };
       const items = (c.items ?? []).map((item, i) => {
-        if (i !== Number(itemIdx)) return item;
-        const bullets = [...(item.bullets ?? [])];
-        bullets[Number(bulletIdx)] = text;
+        if (i !== itemIdx) return item;
+        const bullets = [...(item.bullets ?? item.highlights ?? [])];
+        bullets[bulletIdx] = body.data.value;
         return { ...item, bullets };
       });
       return { ...s, content: { ...c, items } };
