@@ -4,6 +4,7 @@ import type { Resume, TemplateId } from "@resume-lab/shared";
 import { templateIds } from "@resume-lab/shared";
 import { api } from "../api";
 import { ResumePreview } from "../components/ResumePreview";
+import { TEMPLATE_LABELS } from "../templates";
 import { useDebouncedCallback } from "../useDebouncedCallback";
 
 type AiTarget = {
@@ -177,7 +178,7 @@ export function StudioPage() {
         >
           {templateIds.map((t) => (
             <option key={t} value={t}>
-              {t}
+              {TEMPLATE_LABELS[t]}
             </option>
           ))}
         </select>
