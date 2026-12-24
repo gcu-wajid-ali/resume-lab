@@ -62,26 +62,46 @@ export function ResumePreview({
         endDate?: string;
       }>;
     };
-    return (c.items ?? []).map((item, i) => (
-      <div key={i} className={tpl === "timeline" ? "tl-item" : ""}>
+    return (c.items ?? []).map((item, i) => {
+      const heading = (
         <strong>
           {item.role || item.name || item.degree} —{" "}
           {item.organisation || item.institution || ""}
         </strong>
-        {(item.startDate || item.endDate) && (
-          <div className="hint">
-            {[item.startDate, item.endDate].filter(Boolean).join(" – ")}
-          </div>
-        )}
-        <ul>
-          {(item.bullets ?? item.highlights ?? []).map((b, j) => (
-            <li key={j} {...editProps(section.id, `bullet:${i}:${j}`, b)}>
-              {b}
-            </li>
-          ))}
-        </ul>
-      </div>
-    ));
+      );
+      const dates = (item.startDate || item.endDate) && (
+        <div className="hint">
+          {[item.startDate, item.endDate].filter(Boolean).join(" – ")}
+        </div>
+      );
+      return (
+        <div
+          key={i}
+          className={
+            tpl === "timeline" ? "tl-item" : tpl === "ledger" ? "ledger-item" : ""
+          }
+        >
+          {tpl === "ledger" ? (
+            <div className="ledger-head">
+              {heading}
+              {dates}
+            </div>
+          ) : (
+            <>
+              {heading}
+              {dates}
+            </>
+          )}
+          <ul>
+            {(item.bullets ?? item.highlights ?? []).map((b, j) => (
+              <li key={j} {...editProps(section.id, `bullet:${i}:${j}`, b)}>
+                {b}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    });
   };
 
   const renderSections = (list: ResumeSection[]) => (
@@ -104,7 +124,14 @@ export function ResumePreview({
             <section key={section.id}>
               <h2>{section.title}</h2>
               <p {...editProps(section.id, "skillsText", flat.join(" · "))}>
-                {flat.join(" · ")}
+                {tpl === "pills"
+                  ? flat.map((skill, i) => (
+                      <span key={`${skill}-${i}`}>
+                        {i > 0 ? <span className="skill-join"> · </span> : null}
+                        <span className="skill-pill">{skill}</span>
+                      </span>
+                    ))
+                  : flat.join(" · ")}
               </p>
             </section>
           );

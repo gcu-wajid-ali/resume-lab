@@ -650,6 +650,203 @@ a:hover {
   color: #3f1d2a;
 }
 
+.template-minimal {
+  padding: 2.6rem 2.8rem 2.4rem;
+  color: #3f4654;
+  letter-spacing: 0.01em;
+}
+
+.template-minimal header {
+  margin-bottom: 1.6rem;
+}
+
+.template-minimal h1 {
+  font-family: var(--sans);
+  font-size: 1.55rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin: 0 0 0.55rem;
+  color: #111827;
+}
+
+.template-minimal h2 {
+  color: #9aa3b2;
+  border-bottom: none;
+  letter-spacing: 0.28em;
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding-bottom: 0;
+  margin: 1.7rem 0 0.55rem;
+}
+
+.template-minimal ul {
+  padding-left: 1rem;
+}
+
+.template-minimal li {
+  color: #3f4654;
+}
+
+.template-ledger {
+  font-variant-numeric: tabular-nums;
+}
+
+.template-ledger h1 {
+  font-family: var(--sans);
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.2rem;
+  color: #1e3a5f;
+}
+
+.template-ledger header {
+  border-bottom: 2px solid #1e3a5f;
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.2rem;
+}
+
+.template-ledger h2 {
+  color: #1e3a5f;
+  border-bottom: 1px solid #cbd5e1;
+  letter-spacing: 0.12em;
+}
+
+.template-ledger .ledger-item {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.45rem 0 0.2rem;
+}
+
+.template-ledger .ledger-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.template-ledger .ledger-head .hint {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.template-pills h1 {
+  font-family: var(--sans);
+  font-size: 1.9rem;
+  font-weight: 700;
+  margin: 0 0 0.3rem;
+  color: #0f766e;
+}
+
+.template-pills h2 {
+  color: #0f766e;
+  border-bottom: none;
+  letter-spacing: 0.1em;
+}
+
+.template-pills .skill-pill {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.22rem 0.65rem;
+  margin: 0.15rem 0.2rem 0.15rem 0;
+  border-radius: 999px;
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+.template-pills .skill-join {
+  font-size: 0;
+  line-height: 0;
+}
+
+.template-pills section:has(.skill-pill) p:focus .skill-join,
+.template-pills section:has(.skill-pill) p.editable-selected .skill-join {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.template-swiss {
+  counter-reset: swiss-sec;
+}
+
+.template-swiss header {
+  border-top: 8px solid #e11d48;
+  padding-top: 0.85rem;
+}
+
+.template-swiss h1 {
+  font-family: var(--sans);
+  font-size: 2.35rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  margin: 0 0 0.4rem;
+  text-transform: uppercase;
+}
+
+.template-swiss h2 {
+  color: #111827;
+  border-bottom: none;
+  letter-spacing: 0.04em;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 0.15rem 0 0.15rem 0.7rem;
+  border-left: 6px solid #e11d48;
+  counter-increment: swiss-sec;
+}
+
+.template-swiss h2::before {
+  content: counter(swiss-sec, decimal-leading-zero) "  ";
+  color: #e11d48;
+}
+
+.template-folio {
+  background: #f6efe0;
+  color: #3b2f22;
+  font-family: var(--serif);
+  box-shadow: inset 0 0 0 1px #e4d3b0;
+}
+
+.template-folio header {
+  text-align: center;
+  padding-bottom: 0.85rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid #c4a574;
+}
+
+.template-folio h1 {
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.35rem;
+  color: #3b2f22;
+}
+
+.template-folio header .hint {
+  color: #7a6548;
+}
+
+.template-folio h2 {
+  color: #8a6a32;
+  border-bottom: 1px solid #c4a574;
+  letter-spacing: 0.16em;
+  font-family: var(--serif);
+}
+
+.template-folio .cv-summary p::first-letter {
+  float: left;
+  font-size: 2.6rem;
+  line-height: 0.85;
+  padding: 0.12rem 0.4rem 0 0;
+  color: #8a6a32;
+  font-weight: 700;
+}
+
 @media (max-width: 720px) {
   .template-sidebar,
   .template-split-grid {
@@ -661,6 +858,15 @@ a:hover {
     padding-right: 0;
     border-bottom: 1px solid #e5e7eb;
     padding-bottom: 0.75rem;
+  }
+
+  .template-ledger .ledger-head {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .template-minimal {
+    padding: 1.6rem 1.35rem;
   }
 }
 
@@ -765,7 +971,11 @@ a:hover {
     background: #fff;
   }
 
-  .template-banner header {
+  .template-banner header,
+  .template-folio,
+  .template-pills .skill-pill,
+  .template-swiss header,
+  .template-swiss h2 {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

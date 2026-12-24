@@ -11,6 +11,11 @@ export const templateIds = [
   "split",
   "mono",
   "editorial",
+  "minimal",
+  "ledger",
+  "pills",
+  "swiss",
+  "folio",
 ] as const;
 
 export type TemplateId = (typeof templateIds)[number];
