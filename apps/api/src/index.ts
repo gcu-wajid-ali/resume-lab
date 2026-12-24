@@ -25,6 +25,7 @@ import {
 } from "@resume-lab/shared";
 import { z } from "zod";
 import { openDb } from "./db.js";
+import { connectPostgres } from "./prisma.js";
 import { seedDemoUser } from "./seed.js";
 import { requireAuth, registerUser, loginUser } from "./auth.js";
 import {
@@ -43,6 +44,13 @@ const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@resume-lab.local";
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "demo1234";
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
+
+try {
+  await connectPostgres();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
 
 const db = openDb();
 seedDemoUser(db, DEMO_EMAIL, DEMO_PASSWORD);

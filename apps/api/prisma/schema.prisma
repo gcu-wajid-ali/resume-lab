@@ -1,0 +1,10 @@
+// Connection-only stub. Table models belong to the schema todo.
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
