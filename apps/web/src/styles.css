@@ -249,7 +249,8 @@ a:hover {
   margin-bottom: 1.25rem;
 }
 
-.wizard-steps span {
+.wizard-steps button {
+  font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
   padding: 0.3rem 0.7rem;
@@ -257,12 +258,17 @@ a:hover {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--ink-muted);
+  cursor: pointer;
 }
 
-.wizard-steps span.active {
+.wizard-steps button.active {
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+}
+
+.wizard-steps button:disabled {
+  cursor: wait;
 }
 
 /* —— Studio —— */
@@ -393,6 +399,14 @@ a:hover {
 .ai-actions {
   display: grid;
   gap: 0.4rem;
+}
+
+.cover-letter-fields {
+  margin-bottom: 0.35rem;
+}
+
+.cover-letter-fields textarea {
+  min-height: 88px;
 }
 
 .ai-suggestion {

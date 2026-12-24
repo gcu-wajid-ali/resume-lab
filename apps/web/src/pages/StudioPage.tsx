@@ -30,6 +30,45 @@ function collectBullets(
   return out;
 }
 
+function projectItemText(item: {
+  name?: string;
+  role?: string;
+  description?: string;
+  bullets?: string[];
+}): string {
+  return [item.name, item.role, item.description, ...(item.bullets ?? [])]
+    .map((part) => (typeof part === "string" ? part.trim() : ""))
+    .filter(Boolean)
+    .join(". ");
+}
+
+function selectedProjectText(resume: Resume, aiTarget: AiTarget | null): string {
+  const projectSections = resume.sections.filter((s) => s.type === "projects");
+  if (aiTarget?.kind === "bullet") {
+    const section = projectSections.find((s) => s.id === aiTarget.sectionId);
+    if (section) {
+      const itemIdx = Number(aiTarget.field.split(":")[1]);
+      const items =
+        (section.content as { items?: Array<{ name?: string; role?: string; description?: string; bullets?: string[] }> })
+          .items ?? [];
+      const item = items[itemIdx];
+      const text = item ? projectItemText(item) : "";
+      if (text) return text;
+      if (aiTarget.sourceText.trim()) return aiTarget.sourceText.trim();
+    }
+  }
+  for (const section of projectSections) {
+    const items =
+      (section.content as { items?: Array<{ name?: string; role?: string; description?: string; bullets?: string[] }> })
+        .items ?? [];
+    for (const item of items) {
+      const text = projectItemText(item);
+      if (text) return text;
+    }
+  }
+  return aiTarget?.sourceText.trim() ?? "";
+}
+
 export function StudioPage() {
   const { id } = useParams<{ id: string }>();
   const [resume, setResume] = useState<Resume | null>(null);
@@ -40,6 +79,9 @@ export function StudioPage() {
   const [aiSuggestion, setAiSuggestion] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
+  const [aiError, setAiError] = useState("");
+  const [coverRole, setCoverRole] = useState("");
+  const [coverJd, setCoverJd] = useState("");
   const [saveError, setSaveError] = useState("");
   const resumeRef = useRef<Resume | null>(null);
   const navigate = useNavigate();
@@ -121,6 +163,20 @@ export function StudioPage() {
       if (field === "fullName") {
         return { ...s, content: { ...s.content, fullName: value } };
       }
+      if (field === "contact") {
+        const contact = value.replace(/\s+/g, " ").trim();
+        const parts = contact.split("·").map((part) => part.trim()).filter(Boolean);
+        return {
+          ...s,
+          content: {
+            ...s.content,
+            contact,
+            email: parts[0] ?? "",
+            phone: parts[1] ?? "",
+            location: parts.slice(2).join(" · "),
+          },
+        };
+      }
       if (field === "skillsText") {
         return {
           ...s,
@@ -171,10 +227,13 @@ export function StudioPage() {
 
   async function runAi(fn: () => Promise<{ suggestion: string }>, target?: AiTarget | null) {
     setAiBusy(true);
+    setAiError("");
     try {
       const { suggestion } = await fn();
       setAiSuggestion(suggestion);
       if (target) setAiTarget(target);
+    } catch (err) {
+      setAiError((err as Error).message || "Assist failed");
     } finally {
       setAiBusy(false);
     }
@@ -189,6 +248,7 @@ export function StudioPage() {
       field: aiTarget.field,
       value: aiSuggestion,
     });
+    resumeRef.current = updated;
     setResume(updated);
     setAiSuggestion("");
     setSnapshots(await api.listSnapshots(resume.id));
@@ -315,6 +375,7 @@ export function StudioPage() {
                       className="btn btn-ghost btn-sm"
                       onClick={async () => {
                         const restored = await api.restoreSnapshot(resume.id, sn.id);
+                        resumeRef.current = restored;
                         setResume(restored);
                         setSnapshots(await api.listSnapshots(resume.id));
                       }}
@@ -372,11 +433,14 @@ export function StudioPage() {
                 type="button"
                 className="btn btn-ghost"
                 disabled={aiBusy}
-                onClick={() =>
-                  void runAi(() =>
-                    api.aiExpandProject("Student hackathon web application"),
-                  )
-                }
+                onClick={() => {
+                  const text = selectedProjectText(resume, aiTarget);
+                  if (!text) {
+                    setAiError("Add a project to this CV before expanding it.");
+                    return;
+                  }
+                  void runAi(() => api.aiExpandProject(text));
+                }}
               >
                 Expand project
               </button>
@@ -400,17 +464,43 @@ export function StudioPage() {
               >
                 Draft summary
               </button>
+              <div className="field cover-letter-fields">
+                <label htmlFor="cover-role">Role</label>
+                <input
+                  id="cover-role"
+                  value={coverRole}
+                  onChange={(e) => setCoverRole(e.target.value)}
+                  placeholder="e.g. Graduate software engineer"
+                />
+              </div>
+              <div className="field cover-letter-fields">
+                <label htmlFor="cover-jd">Job description</label>
+                <textarea
+                  id="cover-jd"
+                  value={coverJd}
+                  onChange={(e) => setCoverJd(e.target.value)}
+                  rows={5}
+                  placeholder="Paste the job description"
+                />
+              </div>
               <button
                 type="button"
                 className="btn btn-ghost"
                 disabled={aiBusy}
-                onClick={() =>
-                  void runAi(() => api.aiCoverLetter(undefined, "Graduate role"))
-                }
+                onClick={() => {
+                  const role = coverRole.trim();
+                  const jobDescription = coverJd.trim();
+                  if (!role) {
+                    setAiError("Enter a role before drafting a cover letter.");
+                    return;
+                  }
+                  void runAi(() => api.aiCoverLetter(jobDescription, role));
+                }}
               >
                 Cover letter
               </button>
             </div>
+            {aiError ? <p className="hint" style={{ color: "var(--danger)" }}>{aiError}</p> : null}
             {aiSuggestion ? (
               <div className="ai-suggestion">
                 <p className="hint">Suggestion — review before applying</p>

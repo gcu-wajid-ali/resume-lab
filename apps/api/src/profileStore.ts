@@ -16,11 +16,11 @@ function overlayContactFields(profile: Profile, row: ProfileRow): Profile {
     ...profile,
     identity: {
       ...profile.identity,
-      phone: row.phone ?? profile.identity.phone,
-      location: row.location ?? profile.identity.location,
-      linkedIn: row.linkedinUrl ?? profile.identity.linkedIn,
-      portfolio: row.portfolioUrl ?? profile.identity.portfolio,
-      headline: row.headline ?? profile.identity.headline,
+      phone: profile.identity.phone || row.phone || "",
+      location: profile.identity.location || row.location || "",
+      linkedIn: profile.identity.linkedIn || row.linkedinUrl || "",
+      portfolio: profile.identity.portfolio || row.portfolioUrl || "",
+      headline: profile.identity.headline || row.headline || "",
     },
   };
 }

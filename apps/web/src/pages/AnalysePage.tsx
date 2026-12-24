@@ -18,6 +18,7 @@ export function AnalysePage() {
       createdAt: string;
     }>
   >([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -26,11 +27,20 @@ export function AnalysePage() {
   }, [id]);
 
   async function run() {
-    if (!id || jd.length < 20) return;
-    const { id: aid, result: r } = await api.analyse(id, jd);
-    setAnalysisId(aid);
-    setResult(r);
-    setHistory(await api.listAnalyses());
+    if (!id) return;
+    if (jd.length < 20) {
+      setError("Paste a job description of at least 20 characters.");
+      return;
+    }
+    setError("");
+    try {
+      const { id: aid, result: r } = await api.analyse(id, jd);
+      setAnalysisId(aid);
+      setResult(r);
+      setHistory(await api.listAnalyses());
+    } catch (err) {
+      setError((err as Error).message || "Could not score this CV");
+    }
   }
 
   return (
@@ -45,6 +55,7 @@ export function AnalysePage() {
         <button type="button" className="btn btn-primary" onClick={() => void run()}>
           Score CV
         </button>
+        {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
 
         <h3>History</h3>
         <ul className="section-list">
@@ -71,7 +82,7 @@ export function AnalysePage() {
       {result ? (
         <div className="card">
           <p className="score-ring">{result.score}</p>
-          <p className="hint">Match score (stub/Groq-enhanced pipeline)</p>
+          <p className="hint">Match score from keyword overlap with the job description</p>
           <h3>Matched keywords</h3>
           <p>
             {result.matchedKeywords.map((k) => (

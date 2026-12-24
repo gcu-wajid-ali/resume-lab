@@ -9,10 +9,15 @@ export function DashboardPage() {
   const [resumes, setResumes] = useState<
     Array<{ id: string; title: string; templateId: string; updatedAt: string }>
   >([]);
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    void api.listResumes().then(setResumes).catch(() => setResumes([]));
+    void api
+      .listResumes()
+      .then(setResumes)
+      .catch(() => setResumes([]))
+      .finally(() => setLoading(false));
   }, []);
 
   const ready = profile && profileMeetsMinimum(profile);
@@ -44,7 +49,9 @@ export function DashboardPage() {
       </div>
 
       <h2>Your CVs</h2>
-      {resumes.length === 0 ? (
+      {loading ? (
+        <p className="hint">Loading CVs…</p>
+      ) : resumes.length === 0 ? (
         <p className="hint">No CVs yet — create one from your profile.</p>
       ) : (
         <ul className="cv-list">
