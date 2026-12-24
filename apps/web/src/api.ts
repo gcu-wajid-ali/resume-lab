@@ -67,10 +67,11 @@ export const api = {
 
   getResume: (id: string) => request<Resume>(`/api/resumes/${id}`),
 
-  patchResume: (id: string, patch: Partial<Resume>) =>
+  patchResume: (id: string, patch: Partial<Resume>, keepalive = false) =>
     request<Resume>(`/api/resumes/${id}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
+      keepalive,
     }),
 
   deleteResume: (id: string) =>

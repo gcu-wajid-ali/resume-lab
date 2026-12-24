@@ -29,6 +29,7 @@ export const IdentitySchema = z.object({
   location: z.string().optional(),
   linkedIn: z.string().optional(),
   portfolio: z.string().optional(),
+  headline: z.string().optional(),
   summary: z.string().optional(),
 });
 

@@ -26,43 +26,76 @@ export function OnboardingPage() {
   const { profile, setProfile } = useAuth();
   const [step, setStep] = useState(0);
   const [local, setLocal] = useState<Profile | null>(profile);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [hydrated, setHydrated] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (profile) {
-      setLocal(profile);
-      setStep(
-        profile.onboardingStep >= STEPS.length
-          ? STEPS.length - 1
-          : profile.onboardingStep,
-      );
-    }
-  }, [profile]);
+    if (!profile || hydrated) return;
+    setLocal(profile);
+    setStep(
+      profile.onboardingStep >= STEPS.length
+        ? STEPS.length - 1
+        : profile.onboardingStep,
+    );
+    setHydrated(true);
+  }, [profile, hydrated]);
 
   if (!local) return <p>Loading…</p>;
 
   async function saveAndAdvance() {
-    if (!local) return;
-    const nextStep = step + 1;
-    const merged = {
-      ...local,
-      onboardingStep: nextStep,
-      onboardingComplete: nextStep >= STEPS.length || profileMeetsMinimum(local),
-    };
-    const saved = await api.patchProfile(merged);
-    setLocal(saved);
-    setProfile(saved);
-    if (nextStep >= STEPS.length) navigate("/");
-    else setStep(nextStep);
+    if (!local || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const nextStep = step + 1;
+      const merged: Profile = {
+        ...local,
+        onboardingStep: nextStep,
+        onboardingComplete: nextStep >= STEPS.length || profileMeetsMinimum(local),
+      };
+      const saved = await api.patchProfile(merged);
+      setLocal(saved);
+      setProfile(saved);
+      if (nextStep >= STEPS.length) {
+        const existing = await api.listResumes();
+        if (existing.length === 0) {
+          const resume = await api.createResume(
+            saved.identity.fullName.trim()
+              ? `${saved.identity.fullName.trim()} CV`
+              : "My CV",
+            "classic",
+          );
+          navigate(`/studio/${resume.id}`);
+          return;
+        }
+        navigate("/");
+        return;
+      }
+      setStep(nextStep);
+    } catch (err) {
+      setError((err as Error).message || "Could not save the wizard");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function back() {
-    if (!local) return;
-    const n = Math.max(0, step - 1);
-    setStep(n);
-    const saved = await api.patchProfile({ ...local, onboardingStep: n });
-    setLocal(saved);
-    setProfile(saved);
+    if (!local || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const n = Math.max(0, step - 1);
+      setStep(n);
+      const saved = await api.patchProfile({ ...local, onboardingStep: n });
+      setLocal(saved);
+      setProfile(saved);
+    } catch (err) {
+      setError((err as Error).message || "Could not save the wizard");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -113,17 +146,28 @@ export function OnboardingPage() {
         />
       )}
 
+      {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
+
       <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem" }}>
         <button
           type="button"
           className="btn btn-ghost"
-          disabled={step === 0}
+          disabled={step === 0 || busy}
           onClick={() => void back()}
         >
           Back
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => void saveAndAdvance()}>
-          {step === STEPS.length - 1 ? "Finish" : "Save & continue"}
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy}
+          onClick={() => void saveAndAdvance()}
+        >
+          {busy
+            ? "Saving…"
+            : step === STEPS.length - 1
+              ? "Finish"
+              : "Save & continue"}
         </button>
       </div>
       {step === 2 && (

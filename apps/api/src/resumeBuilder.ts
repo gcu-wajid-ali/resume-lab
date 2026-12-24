@@ -26,6 +26,7 @@ export function buildSectionsFromProfile(profile: Profile): ResumeSection[] {
       location: identity.location ?? "",
       linkedIn: identity.linkedIn ?? "",
       portfolio: identity.portfolio ?? "",
+      headline: identity.headline ?? "",
     },
   });
 

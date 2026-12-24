@@ -61,6 +61,14 @@ export function IdentityFields({
         </div>
       </div>
       <div className="field">
+        <label>Headline</label>
+        <input
+          value={identity.headline ?? ""}
+          onChange={(e) => onChange({ ...identity, headline: e.target.value })}
+          placeholder="e.g. Final-year CS student · full-stack developer"
+        />
+      </div>
+      <div className="field">
         <label>Summary (optional)</label>
         <textarea
           value={identity.summary ?? ""}

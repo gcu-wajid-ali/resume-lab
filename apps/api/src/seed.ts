@@ -26,6 +26,7 @@ export async function seedDemoUser(
       location: "Manchester, UK",
       linkedIn: "linkedin.com/in/alexmorgan",
       portfolio: "alexmorgan.dev",
+      headline: "Final-year Computer Science student",
       summary:
         "Final-year Computer Science student with practical experience in full-stack development and collaborative research projects.",
     },
@@ -103,6 +104,11 @@ export async function seedDemoUser(
       data: {
         userId: id,
         data: toJson(profile),
+        phone: profile.identity.phone ?? null,
+        location: profile.identity.location ?? null,
+        linkedinUrl: profile.identity.linkedIn ?? null,
+        portfolioUrl: profile.identity.portfolio ?? null,
+        headline: profile.identity.headline ?? null,
       },
     }),
   ]);

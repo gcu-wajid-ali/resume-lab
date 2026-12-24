@@ -25,6 +25,7 @@ import {
 } from "@resume-lab/shared";
 import { z } from "zod";
 import { asJson, connectPostgres, getPrisma, toJson } from "./db.js";
+import { getProfile, saveProfile } from "./profileStore.js";
 import { seedDemoUser } from "./seed.js";
 import { requireAuth, registerUser, loginUser } from "./auth.js";
 import {
@@ -78,21 +79,12 @@ app.use(
   }),
 );
 
-async function getProfile(userId: string): Promise<Profile> {
-  const row = await prisma.profile.findUnique({
-    where: { userId },
-    select: { data: true },
-  });
-  if (!row) return ProfileSchema.parse({});
-  return ProfileSchema.parse(asJson(row.data));
+async function loadProfile(userId: string): Promise<Profile> {
+  return getProfile(prisma, userId);
 }
 
-async function saveProfile(userId: string, profile: Profile) {
-  await prisma.profile.upsert({
-    where: { userId },
-    create: { userId, data: toJson(profile) },
-    update: { data: toJson(profile) },
-  });
+async function persistProfile(userId: string, profile: Profile) {
+  await saveProfile(prisma, userId, profile);
 }
 
 async function getResume(userId: string, resumeId: string): Promise<Resume | null> {
@@ -187,18 +179,25 @@ app.get("/api/auth/me", requireAuth, async (req, res) => {
     user: user
       ? { id: user.id, email: user.email, created_at: user.createdAt }
       : user,
-    profile: await getProfile(req.userId!),
+    profile: await loadProfile(req.userId!),
   });
 });
 
 app.get("/api/profile", requireAuth, async (req, res) => {
-  res.json(await getProfile(req.userId!));
+  res.json(await loadProfile(req.userId!));
 });
 
 app.patch("/api/profile", requireAuth, async (req, res) => {
-  const current = await getProfile(req.userId!);
-  const merged = ProfileSchema.parse({ ...current, ...req.body });
-  await saveProfile(req.userId!, merged);
+  const current = await loadProfile(req.userId!);
+  const merged = ProfileSchema.parse({
+    ...current,
+    ...req.body,
+    identity: {
+      ...current.identity,
+      ...(req.body?.identity ?? {}),
+    },
+  });
+  await persistProfile(req.userId!, merged);
   res.json(merged);
 });
 
@@ -229,7 +228,7 @@ app.post("/api/resumes", requireAuth, async (req, res) => {
     res.status(400).json({ error: "Invalid resume payload" });
     return;
   }
-  const profile = await getProfile(req.userId!);
+  const profile = await loadProfile(req.userId!);
   const resume = createResumeFromProfile(
     req.userId!,
     body.data.title,
@@ -513,7 +512,7 @@ app.post("/api/ai/expand-project", requireAuth, async (req, res) => {
 });
 
 app.post("/api/ai/draft-summary", requireAuth, async (req, res) => {
-  const profile = await getProfile(req.userId!);
+  const profile = await loadProfile(req.userId!);
   await aiRoute(
     AI_SYSTEM.summary,
     `Profile JSON: ${JSON.stringify(profile.identity)}`,

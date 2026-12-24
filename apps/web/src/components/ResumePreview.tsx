@@ -191,6 +191,14 @@ export function ResumePreview({
         >
           {headerContent.fullName || "Your name"}
         </h1>
+        {headerContent.headline ? (
+          <p
+            className="hint"
+            {...editProps(header?.id ?? "", "headline", headerContent.headline)}
+          >
+            {headerContent.headline}
+          </p>
+        ) : null}
         <p
           className="hint"
           {...editProps(
