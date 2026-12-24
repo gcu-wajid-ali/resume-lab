@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { Resume, TemplateId } from "@resume-lab/shared";
 import { templateIds } from "@resume-lab/shared";
@@ -40,11 +40,14 @@ export function StudioPage() {
   const [aiSuggestion, setAiSuggestion] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
+  const [saveError, setSaveError] = useState("");
+  const resumeRef = useRef<Resume | null>(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
     if (!id) return;
     const r = await api.getResume(id);
+    resumeRef.current = r;
     setResume(r);
     setTitle(r.title);
     setSnapshots(await api.listSnapshots(id));
@@ -56,18 +59,61 @@ export function StudioPage() {
 
   const persist = useDebouncedCallback(async (patch: Partial<Resume>) => {
     if (!id) return;
-    const updated = await api.patchResume(id, patch);
-    setResume(updated);
-  }, 500);
+    try {
+      const updated = await api.patchResume(id, {
+        title: patch.title,
+        templateId: patch.templateId,
+        sectionOrder: patch.sectionOrder,
+        sections: patch.sections,
+      });
+      // Keep local edits; only refresh the saved timestamp from the server.
+      if (resumeRef.current) {
+        resumeRef.current = { ...resumeRef.current, updatedAt: updated.updatedAt };
+      }
+      setResume((current) =>
+        current ? { ...current, updatedAt: updated.updatedAt } : updated,
+      );
+      setSaveError("");
+    } catch (err) {
+      setSaveError((err as Error).message || "Could not save CV edits");
+    }
+  }, 400);
+
+  useEffect(() => {
+    const flush = () => {
+      const current = resumeRef.current;
+      if (!current || !id) return;
+      persist.flush();
+      void api.patchResume(
+        id,
+        {
+          title: current.title,
+          templateId: current.templateId,
+          sectionOrder: current.sectionOrder,
+          sections: current.sections,
+        },
+        true,
+      );
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+      persist.flush();
+    };
+  }, [id, persist]);
 
   function applyLocal(updated: Resume) {
+    resumeRef.current = updated;
     setResume(updated);
-    void persist(updated);
+    persist(updated);
   }
 
   function handleEdit(sectionId: string, field: string, value: string) {
-    if (!resume) return;
-    const sections = resume.sections.map((s) => {
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const sections = current.sections.map((s) => {
       if (s.id !== sectionId) return s;
       if (field === "summaryText") {
         return { ...s, content: { ...s.content, text: value } };
@@ -97,7 +143,7 @@ export function StudioPage() {
       }
       return { ...s, content: { ...s.content, [field]: value } };
     });
-    applyLocal({ ...resume, sections });
+    applyLocal({ ...current, sections });
   }
 
   function moveSection(sectionId: string, dir: -1 | 1) {
@@ -205,12 +251,14 @@ export function StudioPage() {
           type="button"
           className="btn btn-danger btn-sm"
           onClick={async () => {
+            persist.cancel();
             await api.deleteResume(resume.id);
             navigate("/");
           }}
         >
           Delete
         </button>
+        {saveError ? <span className="hint">{saveError}</span> : null}
       </div>
 
       <div className="studio-layout">

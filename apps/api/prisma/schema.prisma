@@ -21,9 +21,14 @@ model User {
 }
 
 model Profile {
-  userId String @id @map("user_id")
-  data   Json
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String  @id @map("user_id")
+  data         Json
+  phone        String?
+  location     String?
+  linkedinUrl  String? @map("linkedin_url")
+  portfolioUrl String? @map("portfolio_url")
+  headline     String?
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("profiles")
 }
