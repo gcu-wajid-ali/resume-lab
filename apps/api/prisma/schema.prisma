@@ -1,4 +1,3 @@
-// Connection-only stub. Table models belong to the schema todo.
 datasource db {
   provider = "postgresql"
 }
@@ -7,4 +6,65 @@ generator client {
   provider     = "prisma-client"
   output       = "../src/generated/prisma"
   moduleFormat = "esm"
+}
+
+model User {
+  id           String     @id
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  createdAt    String     @map("created_at")
+  profile      Profile?
+  resumes      Resume[]
+  analyses     Analysis[]
+
+  @@map("users")
+}
+
+model Profile {
+  userId String @id @map("user_id")
+  data   Json
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Resume {
+  id           String     @id
+  userId       String     @map("user_id")
+  title        String
+  templateId   String     @map("template_id")
+  sectionOrder Json       @map("section_order")
+  sections     Json
+  createdAt    String     @map("created_at")
+  updatedAt    String     @map("updated_at")
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  snapshots    Snapshot[]
+
+  @@index([userId], map: "idx_resumes_user")
+  @@map("resumes")
+}
+
+model Analysis {
+  id             String  @id
+  userId         String  @map("user_id")
+  resumeId       String? @map("resume_id")
+  jobDescription String  @map("job_description")
+  result         Json
+  createdAt      String  @map("created_at")
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_analyses_user")
+  @@map("analyses")
+}
+
+model Snapshot {
+  id        String @id
+  resumeId  String @map("resume_id")
+  label     String
+  data      Json
+  createdAt String @map("created_at")
+  resume    Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@index([resumeId], map: "idx_snapshots_resume")
+  @@map("snapshots")
 }
