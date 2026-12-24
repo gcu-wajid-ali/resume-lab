@@ -15,10 +15,17 @@ Collect name, contact, degree, skills, projects, and experience in a wizard. Gen
 ```bash
 cd /Users/wajidali/Projects/resume-lab
 cp .env.example .env
+# set DATABASE_URL for local PostgreSQL 14 on port 5433
 # optional: GROQ_API_KEY=...
 
 npm install
 npm run build
+
+# create tables once Postgres is reachable
+npm run migrate -w @resume-lab/api
+
+# optional one-shot copy from the old SQLite file, before the first API start
+npm run copy-sqlite
 
 # terminal 1
 npm run dev:api    # http://localhost:8787
@@ -29,6 +36,20 @@ npm run dev:web    # http://localhost:5177
 
 Demo login (seeded on API start): `demo@resume-lab.local` / `demo1234`
 
+### Copy SQLite data into Postgres
+
+Run this only after Postgres is up and the Prisma migration has created the tables. Stop the API first so SQLite is not being written.
+
+1. Put the real `DATABASE_URL` in the repo-root `.env`. Keep the password out of git.
+2. Apply the schema: `npm run migrate -w @resume-lab/api`
+3. Copy: `npm run copy-sqlite`
+
+The script opens `apps/api/data/resume-lab.db` read-only with `better-sqlite3`, inserts users, profiles, resumes, analyses, and snapshots in that order, and keeps IDs, JSON, ISO timestamps, and password hashes. A second run skips rows that already exist. It then compares row counts and spot-checks the demo user, one profile, one CV, one analysis, and one snapshot.
+
+If `apps/api/data/resume-lab.db` is missing, the script skips the copy. Prisma migrate plus demo seed is enough.
+
+Leave the SQLite file in place as a backup. Do not delete it. Start the API after the copy so seed can skip the demo user when that email already exists. If the API was started first, seed may create a new demo user with a different id; empty the Postgres tables and copy again before starting the API.
+
 ## Templates
 
 `classic` · `compact` · `modern` · `sidebar` · `timeline`
@@ -38,7 +59,7 @@ Demo login (seeded on API start): `demo@resume-lab.local` / `demo1234`
 | Layer | Tech |
 | --- | --- |
 | Web | Vite, React, TypeScript |
-| API | Express, TypeScript, better-sqlite3 |
+| API | Express, TypeScript, Prisma ORM 7, PostgreSQL |
 | Shared | Zod schemas and types |
 | Auth | bcryptjs, httpOnly session cookie |
 | AI | Groq (`openai/gpt-oss-20b`) or deterministic stubs |
@@ -50,6 +71,8 @@ Demo login (seeded on API start): `demo@resume-lab.local` / `demo1234`
 | `npm run build` | Build shared, API, and web |
 | `npm run dev:api` | API on `:8787` |
 | `npm run dev:web` | UI on `:5177` |
+| `npm run migrate -w @resume-lab/api` | Apply Prisma migrations to Postgres |
+| `npm run copy-sqlite` | One-shot copy from `apps/api/data/resume-lab.db` into Postgres |
 | `npm run eval` | Stub analyser fixtures |
 | `npm test` | Unit / shared checks (if present) |
 

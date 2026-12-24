@@ -9,6 +9,7 @@
     "build": "npm run build -w @resume-lab/shared && npm run build -w @resume-lab/api && npm run build -w @resume-lab/web",
     "test": "npm run test -w @resume-lab/api --if-present && npm run test -w @resume-lab/web --if-present",
     "eval": "node eval/scripts/run-eval.mjs",
+    "copy-sqlite": "npm run copy-sqlite -w @resume-lab/api",
     "dev:api": "npm run dev -w @resume-lab/api",
     "dev:web": "npm run dev -w @resume-lab/web",
     "dev": "concurrently -n api,web -c blue,green \"npm run dev:api\" \"npm run dev:web\""
