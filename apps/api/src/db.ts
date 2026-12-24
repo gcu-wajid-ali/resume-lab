@@ -1,16 +1,23 @@
-import Database from "better-sqlite3";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Prisma } from "./generated/prisma/client.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/** Kept so the later SQLite copy can still find the old file. */
 export const dataDir = path.join(__dirname, "..", "data");
 export const dbPath = path.join(dataDir, "resume-lab.db");
 
-export function openDb(): Database.Database {
-  fs.mkdirSync(dataDir, { recursive: true });
-  const db = new Database(dbPath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  return db;
+export {
+  connectPostgres,
+  getPrisma,
+  requireDatabaseUrl,
+} from "./prisma.js";
+
+export function asJson(value: Prisma.JsonValue): unknown {
+  return typeof value === "string" ? JSON.parse(value) : value;
+}
+
+export function toJson(value: unknown): Prisma.InputJsonValue {
+  return value as Prisma.InputJsonValue;
 }

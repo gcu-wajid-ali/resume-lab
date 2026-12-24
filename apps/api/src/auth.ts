@@ -1,7 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
-import type Database from "better-sqlite3";
+import type { PrismaClient } from "./generated/prisma/client.js";
 import { emptyProfile } from "@resume-lab/shared";
+import { toJson } from "./db.js";
 import { newId, nowIso } from "./util.js";
 
 declare module "express-serve-static-core" {
@@ -20,38 +21,49 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export function registerUser(
-  db: Database.Database,
+export async function registerUser(
+  prisma: PrismaClient,
   email: string,
   password: string,
-): { id: string } | { error: string } {
+): Promise<{ id: string } | { error: string }> {
   const normalised = email.trim().toLowerCase();
-  const existing = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(normalised);
+  const existing = await prisma.user.findUnique({
+    where: { email: normalised },
+    select: { id: true },
+  });
   if (existing) return { error: "Email already registered" };
   const id = newId();
   const hash = bcrypt.hashSync(password, 10);
-  db.prepare(
-    "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-  ).run(id, normalised, hash, nowIso());
-  db.prepare("INSERT INTO profiles (user_id, data) VALUES (?, ?)").run(
-    id,
-    JSON.stringify(emptyProfile()),
-  );
+  await prisma.$transaction([
+    prisma.user.create({
+      data: {
+        id,
+        email: normalised,
+        passwordHash: hash,
+        createdAt: nowIso(),
+      },
+    }),
+    prisma.profile.create({
+      data: {
+        userId: id,
+        data: toJson(emptyProfile()),
+      },
+    }),
+  ]);
   return { id };
 }
 
-export function loginUser(
-  db: Database.Database,
+export async function loginUser(
+  prisma: PrismaClient,
   email: string,
   password: string,
-): { id: string } | null {
+): Promise<{ id: string } | null> {
   const normalised = email.trim().toLowerCase();
-  const row = db
-    .prepare("SELECT id, password_hash FROM users WHERE email = ?")
-    .get(normalised) as { id: string; password_hash: string } | undefined;
+  const row = await prisma.user.findUnique({
+    where: { email: normalised },
+    select: { id: true, passwordHash: true },
+  });
   if (!row) return null;
-  if (!bcrypt.compareSync(password, row.password_hash)) return null;
+  if (!bcrypt.compareSync(password, row.passwordHash)) return null;
   return { id: row.id };
 }

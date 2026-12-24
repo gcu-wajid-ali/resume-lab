@@ -24,8 +24,7 @@ import {
   type Resume,
 } from "@resume-lab/shared";
 import { z } from "zod";
-import { openDb } from "./db.js";
-import { connectPostgres } from "./prisma.js";
+import { asJson, connectPostgres, getPrisma, toJson } from "./db.js";
 import { seedDemoUser } from "./seed.js";
 import { requireAuth, registerUser, loginUser } from "./auth.js";
 import {
@@ -52,8 +51,8 @@ try {
   process.exit(1);
 }
 
-const db = openDb();
-seedDemoUser(db, DEMO_EMAIL, DEMO_PASSWORD);
+const prisma = getPrisma();
+await seedDemoUser(prisma, DEMO_EMAIL, DEMO_PASSWORD);
 
 function param(value: string | string[]): string {
   return Array.isArray(value) ? value[0] : value;
@@ -79,64 +78,68 @@ app.use(
   }),
 );
 
-function getProfile(userId: string): Profile {
-  const row = db
-    .prepare("SELECT data FROM profiles WHERE user_id = ?")
-    .get(userId) as { data: string } | undefined;
+async function getProfile(userId: string): Promise<Profile> {
+  const row = await prisma.profile.findUnique({
+    where: { userId },
+    select: { data: true },
+  });
   if (!row) return ProfileSchema.parse({});
-  return ProfileSchema.parse(JSON.parse(row.data));
+  return ProfileSchema.parse(asJson(row.data));
 }
 
-function saveProfile(userId: string, profile: Profile) {
-  db.prepare(
-    "INSERT INTO profiles (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data",
-  ).run(userId, JSON.stringify(profile));
-}
-
-function getResume(userId: string, resumeId: string): Resume | null {
-  const row = db
-    .prepare("SELECT * FROM resumes WHERE id = ? AND user_id = ?")
-    .get(resumeId, userId) as Record<string, string> | undefined;
-  if (!row) return null;
-  return ResumeSchema.parse({
-    id: row.id,
-    userId: row.user_id,
-    title: row.title,
-    templateId: row.template_id,
-    sectionOrder: JSON.parse(row.section_order),
-    sections: JSON.parse(row.sections),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+async function saveProfile(userId: string, profile: Profile) {
+  await prisma.profile.upsert({
+    where: { userId },
+    create: { userId, data: toJson(profile) },
+    update: { data: toJson(profile) },
   });
 }
 
-function persistResume(resume: Resume) {
-  db.prepare(
-    `INSERT INTO resumes (id, user_id, title, template_id, section_order, sections, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET
-       title = excluded.title,
-       template_id = excluded.template_id,
-       section_order = excluded.section_order,
-       sections = excluded.sections,
-       updated_at = excluded.updated_at`,
-  ).run(
-    resume.id,
-    resume.userId,
-    resume.title,
-    resume.templateId,
-    JSON.stringify(resume.sectionOrder),
-    JSON.stringify(resume.sections),
-    resume.createdAt,
-    resume.updatedAt,
-  );
+async function getResume(userId: string, resumeId: string): Promise<Resume | null> {
+  const row = await prisma.resume.findFirst({
+    where: { id: resumeId, userId },
+  });
+  if (!row) return null;
+  return ResumeSchema.parse({
+    id: row.id,
+    userId: row.userId,
+    title: row.title,
+    templateId: row.templateId,
+    sectionOrder: asJson(row.sectionOrder),
+    sections: asJson(row.sections),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  });
+}
+
+async function persistResume(resume: Resume) {
+  await prisma.resume.upsert({
+    where: { id: resume.id },
+    create: {
+      id: resume.id,
+      userId: resume.userId,
+      title: resume.title,
+      templateId: resume.templateId,
+      sectionOrder: toJson(resume.sectionOrder),
+      sections: toJson(resume.sections),
+      createdAt: resume.createdAt,
+      updatedAt: resume.updatedAt,
+    },
+    update: {
+      title: resume.title,
+      templateId: resume.templateId,
+      sectionOrder: toJson(resume.sectionOrder),
+      sections: toJson(resume.sections),
+      updatedAt: resume.updatedAt,
+    },
+  });
 }
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "student-resume-lab" });
 });
 
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", async (req, res) => {
   const body = z
     .object({ email: z.string().email(), password: z.string().min(6) })
     .safeParse(req.body);
@@ -144,7 +147,7 @@ app.post("/api/auth/register", (req, res) => {
     res.status(400).json({ error: "Invalid registration details" });
     return;
   }
-  const result = registerUser(db, body.data.email, body.data.password);
+  const result = await registerUser(prisma, body.data.email, body.data.password);
   if ("error" in result) {
     res.status(409).json({ error: result.error });
     return;
@@ -153,7 +156,7 @@ app.post("/api/auth/register", (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   const body = z
     .object({ email: z.string().email(), password: z.string() })
     .safeParse(req.body);
@@ -161,7 +164,7 @@ app.post("/api/auth/login", (req, res) => {
     res.status(400).json({ error: "Invalid credentials" });
     return;
   }
-  const result = loginUser(db, body.data.email, body.data.password);
+  const result = await loginUser(prisma, body.data.email, body.data.password);
   if (!result) {
     res.status(401).json({ error: "Incorrect email or password" });
     return;
@@ -175,46 +178,47 @@ app.post("/api/auth/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-app.get("/api/auth/me", requireAuth, (req, res) => {
-  const user = db
-    .prepare("SELECT id, email, created_at FROM users WHERE id = ?")
-    .get(req.userId!) as { id: string; email: string; created_at: string };
-  res.json({ user, profile: getProfile(req.userId!) });
+app.get("/api/auth/me", requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId! },
+    select: { id: true, email: true, createdAt: true },
+  });
+  res.json({
+    user: user
+      ? { id: user.id, email: user.email, created_at: user.createdAt }
+      : user,
+    profile: await getProfile(req.userId!),
+  });
 });
 
-app.get("/api/profile", requireAuth, (req, res) => {
-  res.json(getProfile(req.userId!));
+app.get("/api/profile", requireAuth, async (req, res) => {
+  res.json(await getProfile(req.userId!));
 });
 
-app.patch("/api/profile", requireAuth, (req, res) => {
-  const current = getProfile(req.userId!);
+app.patch("/api/profile", requireAuth, async (req, res) => {
+  const current = await getProfile(req.userId!);
   const merged = ProfileSchema.parse({ ...current, ...req.body });
-  saveProfile(req.userId!, merged);
+  await saveProfile(req.userId!, merged);
   res.json(merged);
 });
 
-app.get("/api/resumes", requireAuth, (req, res) => {
-  const rows = db
-    .prepare(
-      "SELECT id, title, template_id, updated_at FROM resumes WHERE user_id = ? ORDER BY updated_at DESC",
-    )
-    .all(req.userId!) as Array<{
-    id: string;
-    title: string;
-    template_id: string;
-    updated_at: string;
-  }>;
+app.get("/api/resumes", requireAuth, async (req, res) => {
+  const rows = await prisma.resume.findMany({
+    where: { userId: req.userId! },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, title: true, templateId: true, updatedAt: true },
+  });
   res.json(
     rows.map((r) => ({
       id: r.id,
       title: r.title,
-      templateId: r.template_id,
-      updatedAt: r.updated_at,
+      templateId: r.templateId,
+      updatedAt: r.updatedAt,
     })),
   );
 });
 
-app.post("/api/resumes", requireAuth, (req, res) => {
+app.post("/api/resumes", requireAuth, async (req, res) => {
   const body = z
     .object({
       title: z.string().min(1).default("My CV"),
@@ -225,19 +229,19 @@ app.post("/api/resumes", requireAuth, (req, res) => {
     res.status(400).json({ error: "Invalid resume payload" });
     return;
   }
-  const profile = getProfile(req.userId!);
+  const profile = await getProfile(req.userId!);
   const resume = createResumeFromProfile(
     req.userId!,
     body.data.title,
     body.data.templateId,
     profile,
   );
-  persistResume(resume);
+  await persistResume(resume);
   res.status(201).json(resume);
 });
 
-app.get("/api/resumes/:id", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.get("/api/resumes/:id", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -245,8 +249,8 @@ app.get("/api/resumes/:id", requireAuth, (req, res) => {
   res.json(resume);
 });
 
-app.patch("/api/resumes/:id", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.patch("/api/resumes/:id", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -271,23 +275,23 @@ app.patch("/api/resumes/:id", requireAuth, (req, res) => {
   if (patch.data.templateId && patch.data.templateId !== resume.templateId) {
     updated = switchTemplateKeepContent(updated, patch.data.templateId);
   }
-  persistResume(updated);
+  await persistResume(updated);
   res.json(updated);
 });
 
-app.delete("/api/resumes/:id", requireAuth, (req, res) => {
-  const info = db
-    .prepare("DELETE FROM resumes WHERE id = ? AND user_id = ?")
-    .run(param(req.params.id), req.userId!);
-  if (info.changes === 0) {
+app.delete("/api/resumes/:id", requireAuth, async (req, res) => {
+  const info = await prisma.resume.deleteMany({
+    where: { id: param(req.params.id), userId: req.userId! },
+  });
+  if (info.count === 0) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
   res.json({ ok: true });
 });
 
-app.post("/api/resumes/:id/duplicate", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.post("/api/resumes/:id/duplicate", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -299,12 +303,12 @@ app.post("/api/resumes/:id/duplicate", requireAuth, (req, res) => {
     createdAt: nowIso(),
     updatedAt: nowIso(),
   };
-  persistResume(copy);
+  await persistResume(copy);
   res.status(201).json(copy);
 });
 
-app.get("/api/resumes/:id/markdown", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.get("/api/resumes/:id/markdown", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -318,17 +322,17 @@ app.get("/api/resumes/:id/markdown", requireAuth, (req, res) => {
   res.send(md);
 });
 
-app.get("/api/resumes/:id/snapshots", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.get("/api/resumes/:id/snapshots", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
-  res.json(listSnapshots(db, resume.id));
+  res.json(await listSnapshots(prisma, resume.id));
 });
 
-app.post("/api/resumes/:id/snapshots", requireAuth, (req, res) => {
-  const resume = getResume(req.userId!, param(req.params.id));
+app.post("/api/resumes/:id/snapshots", requireAuth, async (req, res) => {
+  const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -336,20 +340,20 @@ app.post("/api/resumes/:id/snapshots", requireAuth, (req, res) => {
   const label =
     z.object({ label: z.string().optional() }).safeParse(req.body).data?.label ??
     "Manual snapshot";
-  const id = createSnapshot(db, resume, label);
+  const id = await createSnapshot(prisma, resume, label);
   res.status(201).json({ id });
 });
 
-app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, (req, res) => {
+app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, async (req, res) => {
   const resumeId = param(req.params.id);
-  const current = getResume(req.userId!, resumeId);
+  const current = await getResume(req.userId!, resumeId);
   if (!current) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
-  createSnapshot(db, current, "Before restore");
-  const restored = getSnapshotResume(
-    db,
+  await createSnapshot(prisma, current, "Before restore");
+  const restored = await getSnapshotResume(
+    prisma,
     param(req.params.snapshotId),
     resumeId,
   );
@@ -358,11 +362,11 @@ app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, (req, re
     return;
   }
   const merged: Resume = { ...restored, updatedAt: nowIso() };
-  persistResume(merged);
+  await persistResume(merged);
   res.json(merged);
 });
 
-app.post("/api/analyze", requireAuth, (req, res) => {
+app.post("/api/analyze", requireAuth, async (req, res) => {
   const body = z
     .object({
       resumeId: z.string(),
@@ -373,7 +377,7 @@ app.post("/api/analyze", requireAuth, (req, res) => {
     res.status(400).json({ error: "Invalid analyse request" });
     return;
   }
-  const resume = getResume(req.userId!, body.data.resumeId);
+  const resume = await getResume(req.userId!, body.data.resumeId);
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
@@ -381,43 +385,44 @@ app.post("/api/analyze", requireAuth, (req, res) => {
   const result = analyseResumeAgainstJd(resume, body.data.jobDescription);
   AnalysisResultSchema.parse(result);
   const id = newId();
-  db.prepare(
-    "INSERT INTO analyses (id, user_id, resume_id, job_description, result, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(
-    id,
-    req.userId!,
-    resume.id,
-    body.data.jobDescription,
-    JSON.stringify(result),
-    nowIso(),
-  );
+  await prisma.analysis.create({
+    data: {
+      id,
+      userId: req.userId!,
+      resumeId: resume.id,
+      jobDescription: body.data.jobDescription,
+      result: toJson(result),
+      createdAt: nowIso(),
+    },
+  });
   res.json({ id, result });
 });
 
-app.get("/api/analyses", requireAuth, (req, res) => {
-  const rows = db
-    .prepare(
-      "SELECT id, resume_id, job_description, result, created_at FROM analyses WHERE user_id = ? ORDER BY created_at DESC LIMIT 50",
-    )
-    .all(req.userId!) as Array<{
-    id: string;
-    resume_id: string;
-    job_description: string;
-    result: string;
-    created_at: string;
-  }>;
+app.get("/api/analyses", requireAuth, async (req, res) => {
+  const rows = await prisma.analysis.findMany({
+    where: { userId: req.userId! },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      resumeId: true,
+      jobDescription: true,
+      result: true,
+      createdAt: true,
+    },
+  });
   res.json(
     rows.map((r) => ({
       id: r.id,
-      resumeId: r.resume_id,
-      jobDescription: r.job_description.slice(0, 200),
-      result: JSON.parse(r.result),
-      createdAt: r.created_at,
+      resumeId: r.resumeId,
+      jobDescription: r.jobDescription.slice(0, 200),
+      result: asJson(r.result),
+      createdAt: r.createdAt,
     })),
   );
 });
 
-app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, (req, res) => {
+app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, async (req, res) => {
   const body = z
     .object({
       sectionId: z.string(),
@@ -429,19 +434,22 @@ app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, (req, res) =>
     res.status(400).json({ error: "Invalid apply payload" });
     return;
   }
-  const row = db
-    .prepare("SELECT resume_id FROM analyses WHERE id = ? AND user_id = ?")
-    .get(param(req.params.analysisId), req.userId!) as { resume_id: string } | undefined;
+  const row = await prisma.analysis.findFirst({
+    where: { id: param(req.params.analysisId), userId: req.userId! },
+    select: { resumeId: true },
+  });
   if (!row) {
     res.status(404).json({ error: "Analysis not found" });
     return;
   }
-  const resume = getResume(req.userId!, row.resume_id);
+  const resume = row.resumeId
+    ? await getResume(req.userId!, row.resumeId)
+    : null;
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
-  createSnapshot(db, resume, "Before analysis suggestion");
+  await createSnapshot(prisma, resume, "Before analysis suggestion");
   const sections = resume.sections.map((section) => {
     if (section.id !== body.data.sectionId) return section;
     const c = { ...section.content } as { items?: Array<Record<string, unknown>> };
@@ -465,7 +473,7 @@ app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, (req, res) =>
     return { ...section, content: { ...c, items } };
   });
   const updated: Resume = { ...resume, sections, updatedAt: nowIso() };
-  persistResume(updated);
+  await persistResume(updated);
   res.json(updated);
 });
 
@@ -505,7 +513,7 @@ app.post("/api/ai/expand-project", requireAuth, async (req, res) => {
 });
 
 app.post("/api/ai/draft-summary", requireAuth, async (req, res) => {
-  const profile = getProfile(req.userId!);
+  const profile = await getProfile(req.userId!);
   await aiRoute(
     AI_SYSTEM.summary,
     `Profile JSON: ${JSON.stringify(profile.identity)}`,
@@ -524,7 +532,7 @@ app.post("/api/ai/cover-letter", requireAuth, async (req, res) => {
   );
 });
 
-app.post("/api/ai/apply", requireAuth, (req, res) => {
+app.post("/api/ai/apply", requireAuth, async (req, res) => {
   const body = z
     .object({
       resumeId: z.string(),
@@ -537,12 +545,12 @@ app.post("/api/ai/apply", requireAuth, (req, res) => {
     res.status(400).json({ error: "Invalid apply payload" });
     return;
   }
-  const resume = getResume(req.userId!, body.data.resumeId);
+  const resume = await getResume(req.userId!, body.data.resumeId);
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
-  createSnapshot(db, resume, "Before AI apply");
+  await createSnapshot(prisma, resume, "Before AI apply");
   const sections = resume.sections.map((s) => {
     if (s.id !== body.data.sectionId) return s;
     if (body.data.field === "summaryText") {
@@ -565,7 +573,7 @@ app.post("/api/ai/apply", requireAuth, (req, res) => {
     return { ...s, content: { ...s.content, [body.data.field]: body.data.value } };
   });
   const updated: Resume = { ...resume, sections, updatedAt: nowIso() };
-  persistResume(updated);
+  await persistResume(updated);
   res.json(updated);
 });
 
