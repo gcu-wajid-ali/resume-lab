@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { Resume, TemplateId } from "@resume-lab/shared";
-import { templateIds } from "@resume-lab/shared";
+import type { Resume, ResumeSection, TemplateId } from "@resume-lab/shared";
+import { richTextToPlain, templateIds } from "@resume-lab/shared";
 import { api } from "../api";
 import { ResumePreview } from "../components/ResumePreview";
 import { TEMPLATE_LABELS } from "../templates";
@@ -23,7 +23,7 @@ function collectBullets(
     const c = s.content as { items?: Array<{ bullets?: string[]; highlights?: string[] }> };
     (c.items ?? []).forEach((item, i) => {
       (item.bullets ?? item.highlights ?? []).forEach((text, j) => {
-        out.push({ sectionId: s.id, field: `bullet:${i}:${j}`, text });
+        out.push({ sectionId: s.id, field: `bullet:${i}:${j}`, text: richTextToPlain(text) });
       });
     });
   }
@@ -83,6 +83,7 @@ export function StudioPage() {
   const [coverRole, setCoverRole] = useState("");
   const [coverJd, setCoverJd] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [newSectionTitle, setNewSectionTitle] = useState("");
   const resumeRef = useRef<Resume | null>(null);
   const navigate = useNavigate();
 
@@ -160,6 +161,9 @@ export function StudioPage() {
       if (field === "summaryText") {
         return { ...s, content: { ...s.content, text: value } };
       }
+      if (field === "customBody") {
+        return { ...s, content: { ...s.content, body: value } };
+      }
       if (field === "fullName") {
         return { ...s, content: { ...s.content, fullName: value } };
       }
@@ -203,21 +207,63 @@ export function StudioPage() {
   }
 
   function moveSection(sectionId: string, dir: -1 | 1) {
-    if (!resume) return;
-    const order = [...resume.sectionOrder];
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const order = [...current.sectionOrder];
     const idx = order.indexOf(sectionId);
     const swap = idx + dir;
     if (swap < 0 || swap >= order.length) return;
     [order[idx], order[swap]] = [order[swap], order[idx]];
-    applyLocal({ ...resume, sectionOrder: order });
+    applyLocal({ ...current, sectionOrder: order });
   }
 
   function toggleVisible(sectionId: string) {
-    if (!resume) return;
-    const sections = resume.sections.map((s) =>
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const sections = current.sections.map((s) =>
       s.id === sectionId ? { ...s, visible: !s.visible } : s,
     );
-    applyLocal({ ...resume, sections });
+    applyLocal({ ...current, sections });
+  }
+
+  function addCustomSection() {
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const title = newSectionTitle.trim() || "Custom section";
+    const section: ResumeSection = {
+      id: crypto.randomUUID(),
+      type: "custom",
+      title,
+      visible: true,
+      content: { body: "" },
+    };
+    applyLocal({
+      ...current,
+      sections: [...current.sections, section],
+      sectionOrder: [...current.sectionOrder, section.id],
+    });
+    setNewSectionTitle("");
+  }
+
+  function renameSection(sectionId: string, title: string) {
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const sections = current.sections.map((s) =>
+      s.id === sectionId && s.type === "custom" ? { ...s, title } : s,
+    );
+    applyLocal({ ...current, sections });
+  }
+
+  function deleteCustomSection(sectionId: string) {
+    const current = resumeRef.current ?? resume;
+    if (!current) return;
+    const section = current.sections.find((s) => s.id === sectionId);
+    if (!section || section.type !== "custom") return;
+    applyLocal({
+      ...current,
+      sections: current.sections.filter((s) => s.id !== sectionId),
+      sectionOrder: current.sectionOrder.filter((id) => id !== sectionId),
+    });
   }
 
   function selectTarget(sectionId: string, field: string, currentText: string) {
@@ -330,8 +376,17 @@ export function StudioPage() {
                 const s = resume.sections.find((x) => x.id === sid);
                 if (!s) return null;
                 return (
-                  <li key={sid}>
-                    <span className="sec-title">{s.title}</span>
+                  <li key={sid} className={s.type === "custom" ? "section-custom" : undefined}>
+                    {s.type === "custom" ? (
+                      <input
+                        className="sec-title-input"
+                        value={s.title}
+                        aria-label="Custom section title"
+                        onChange={(e) => renameSection(sid, e.target.value)}
+                      />
+                    ) : (
+                      <span className="sec-title">{s.title}</span>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -355,10 +410,36 @@ export function StudioPage() {
                     >
                       {s.visible ? "Hide" : "Show"}
                     </button>
+                    {s.type === "custom" ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => deleteCustomSection(sid)}
+                      >
+                        Delete
+                      </button>
+                    ) : null}
                   </li>
                 );
               })}
             </ul>
+            <form
+              className="add-section-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addCustomSection();
+              }}
+            >
+              <input
+                value={newSectionTitle}
+                onChange={(e) => setNewSectionTitle(e.target.value)}
+                placeholder="New section title"
+                aria-label="New section title"
+              />
+              <button type="submit" className="btn btn-primary btn-sm">
+                Add section
+              </button>
+            </form>
           </div>
 
           <div className="card rail-block">
@@ -450,7 +531,9 @@ export function StudioPage() {
                 disabled={aiBusy}
                 onClick={() => {
                   const summary = resume.sections.find((s) => s.type === "summary");
-                  const text = (summary?.content as { text?: string })?.text ?? "";
+                  const text = richTextToPlain(
+                    (summary?.content as { text?: string })?.text ?? "",
+                  );
                   const target = summary
                     ? {
                         sectionId: summary.id,

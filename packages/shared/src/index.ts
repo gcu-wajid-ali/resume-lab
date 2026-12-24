@@ -176,3 +176,14 @@ export function profileMeetsMinimum(p: Profile): boolean {
 export function countOnboardingSkills(p: Profile): number {
   return p.skills.reduce((n, g) => n + g.items.length, 0);
 }
+
+export {
+  decodeHtmlEntities,
+  escapeHtml,
+  looksLikeRichText,
+  richTextToMarkdown,
+  richTextToPlain,
+  sanitizeResumeSections,
+  sanitizeRichText,
+  toEditorHtml,
+} from "./richText.js";

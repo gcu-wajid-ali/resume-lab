@@ -1,4 +1,5 @@
 import {
+  richTextToMarkdown,
   type Profile,
   type Resume,
   type ResumeSection,
@@ -154,7 +155,7 @@ export function resumeToMarkdown(resume: Resume): string {
     if (section.type === "summary") {
       const c = section.content as { text?: string };
       lines.push(`## ${section.title}`);
-      lines.push(c.text ?? "");
+      lines.push(richTextToMarkdown(c.text ?? ""));
       lines.push("");
       continue;
     }
@@ -178,7 +179,7 @@ export function resumeToMarkdown(resume: Resume): string {
         if (heading) lines.push(`### ${heading}`);
         const bullets = (item.bullets ?? item.highlights) as string[] | undefined;
         if (bullets?.length) {
-          for (const b of bullets) lines.push(`- ${b}`);
+          for (const b of bullets) lines.push(`- ${richTextToMarkdown(b)}`);
         }
         lines.push("");
       }
@@ -191,6 +192,12 @@ export function resumeToMarkdown(resume: Resume): string {
       for (const item of c.items ?? []) {
         lines.push(`- **${item.title}**${item.detail ? ` — ${item.detail}` : ""}`);
       }
+      lines.push("");
+      continue;
+    }
+    if (section.type === "custom") {
+      const c = section.content as { body?: string; text?: string };
+      lines.push(richTextToMarkdown(c.body ?? c.text ?? ""));
       lines.push("");
     }
   }

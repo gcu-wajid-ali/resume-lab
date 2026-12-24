@@ -1,5 +1,7 @@
 import type { FocusEvent } from "react";
 import type { Resume, ResumeSection, TemplateId } from "@resume-lab/shared";
+import { richTextToPlain } from "@resume-lab/shared";
+import { RichTextEditor } from "./RichTextEditor";
 
 type Props = {
   resume: Resume;
@@ -16,6 +18,11 @@ function orderedSections(resume: Resume): ResumeSection[] {
   return resume.sectionOrder
     .map((id) => resume.sections.find((s) => s.id === id))
     .filter((s): s is ResumeSection => !!s && s.visible);
+}
+
+function customBody(section: ResumeSection): string {
+  const c = section.content as { body?: string; text?: string };
+  return c.body ?? c.text ?? "";
 }
 
 export function ResumePreview({
@@ -101,8 +108,17 @@ export function ResumePreview({
           )}
           <ul>
             {(item.bullets ?? item.highlights ?? []).map((b, j) => (
-              <li key={j} {...editProps(section.id, `bullet:${i}:${j}`, b)}>
-                {b}
+              <li key={j}>
+                <RichTextEditor
+                  value={b}
+                  editable={editable}
+                  lists={false}
+                  selected={isSelected(section.id, `bullet:${i}:${j}`)}
+                  onFocus={(text) =>
+                    onSelectTarget?.(section.id, `bullet:${i}:${j}`, richTextToPlain(text) || text)
+                  }
+                  onChange={(html) => onEdit?.(section.id, `bullet:${i}:${j}`, html)}
+                />
               </li>
             ))}
           </ul>
@@ -119,7 +135,18 @@ export function ResumePreview({
           return (
             <section key={section.id} className="cv-summary">
               <h2>{section.title}</h2>
-              <p {...editProps(section.id, "summaryText", text)}>{text}</p>
+              <RichTextEditor
+                value={text}
+                editable={editable}
+                lists
+                className="cv-summary-body"
+                selected={isSelected(section.id, "summaryText")}
+                placeholder="Write a short profile"
+                onFocus={(current) =>
+                  onSelectTarget?.(section.id, "summaryText", richTextToPlain(current) || current)
+                }
+                onChange={(html) => onEdit?.(section.id, "summaryText", html)}
+              />
             </section>
           );
         }
@@ -169,6 +196,25 @@ export function ResumePreview({
                   </li>
                 ))}
               </ul>
+            </section>
+          );
+        }
+        if (section.type === "custom") {
+          const body = customBody(section);
+          return (
+            <section key={section.id} className="cv-custom">
+              <h2>{section.title}</h2>
+              <RichTextEditor
+                value={body}
+                editable={editable}
+                lists
+                selected={isSelected(section.id, "customBody")}
+                placeholder="Add details for this section"
+                onFocus={(current) =>
+                  onSelectTarget?.(section.id, "customBody", richTextToPlain(current) || current)
+                }
+                onChange={(html) => onEdit?.(section.id, "customBody", html)}
+              />
             </section>
           );
         }
