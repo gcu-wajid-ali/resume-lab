@@ -81,16 +81,17 @@ export function OnboardingPage() {
     }
   }
 
-  async function back() {
+  async function goToStep(next: number) {
     if (!local || busy) return;
+    const n = Math.max(0, Math.min(STEPS.length - 1, next));
+    if (n === step) return;
     setBusy(true);
     setError("");
     try {
-      const n = Math.max(0, step - 1);
-      setStep(n);
       const saved = await api.patchProfile({ ...local, onboardingStep: n });
       setLocal(saved);
       setProfile(saved);
+      setStep(n);
     } catch (err) {
       setError((err as Error).message || "Could not save the wizard");
     } finally {
@@ -98,14 +99,24 @@ export function OnboardingPage() {
     }
   }
 
+  async function back() {
+    await goToStep(step - 1);
+  }
+
   return (
     <div className="card">
       <h1 className="page-title">Onboarding wizard</h1>
       <div className="wizard-steps">
         {STEPS.map((label, i) => (
-          <span key={label} className={i === step ? "active" : ""}>
+          <button
+            key={label}
+            type="button"
+            className={i === step ? "active" : ""}
+            disabled={busy}
+            onClick={() => void goToStep(i)}
+          >
             {i + 1}. {label}
-          </span>
+          </button>
         ))}
       </div>
 

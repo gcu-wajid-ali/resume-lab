@@ -119,6 +119,30 @@ export function EducationFields({
           </div>
           <div className="grid-2">
             <div className="field">
+              <label>Field</label>
+              <input
+                value={item.field ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, field: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label>Grade</label>
+              <input
+                value={item.grade ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, grade: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+          </div>
+          <div className="grid-2">
+            <div className="field">
               <label>Start year</label>
               <input
                 value={item.startYear ?? ""}
@@ -184,11 +208,12 @@ export function SkillsFields({
   onChange: (s: Profile["skills"]) => void;
 }) {
   const g = groups[0] ?? { id: newId(), category: "Core", items: [] as string[] };
+  const items = groups.flatMap((group) => group.items);
   return (
     <div className="field">
       <label>Skills (comma-separated)</label>
       <textarea
-        value={g.items.join(", ")}
+        value={items.join(", ")}
         onChange={(e) =>
           onChange([
             {
@@ -198,7 +223,6 @@ export function SkillsFields({
                 .map((s) => s.trim())
                 .filter(Boolean),
             },
-            ...groups.slice(1),
           ])
         }
       />
@@ -236,6 +260,52 @@ export function ProjectFields({
               onChange={(e) => {
                 const next = [...list];
                 next[idx] = { ...item, role: e.target.value };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label>URL (optional)</label>
+            <input
+              value={item.url ?? ""}
+              onChange={(e) => {
+                const next = [...list];
+                next[idx] = { ...item, url: e.target.value };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="grid-2">
+            <div className="field">
+              <label>Start date</label>
+              <input
+                value={item.startDate ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, startDate: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label>End date</label>
+              <input
+                value={item.endDate ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, endDate: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label>Description (optional)</label>
+            <textarea
+              value={item.description ?? ""}
+              onChange={(e) => {
+                const next = [...list];
+                next[idx] = { ...item, description: e.target.value };
                 onChange(next);
               }}
             />
@@ -308,6 +378,41 @@ export function ExperienceFields({
             />
           </div>
           <div className="field">
+            <label>Location (optional)</label>
+            <input
+              value={item.location ?? ""}
+              onChange={(e) => {
+                const next = [...list];
+                next[idx] = { ...item, location: e.target.value };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="grid-2">
+            <div className="field">
+              <label>Start date</label>
+              <input
+                value={item.startDate ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, startDate: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label>End date</label>
+              <input
+                value={item.endDate ?? ""}
+                onChange={(e) => {
+                  const next = [...list];
+                  next[idx] = { ...item, endDate: e.target.value };
+                  onChange(next);
+                }}
+              />
+            </div>
+          </div>
+          <div className="field">
             <label>Bullets (one per line)</label>
             <textarea
               value={(item.bullets ?? []).join("\n")}
@@ -369,6 +474,28 @@ export function ExtrasFields({
               onChange={(e) => {
                 const next = [...list];
                 next[idx] = { ...item, title: e.target.value };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label>Detail (optional)</label>
+            <input
+              value={item.detail ?? ""}
+              onChange={(e) => {
+                const next = [...list];
+                next[idx] = { ...item, detail: e.target.value };
+                onChange(next);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label>Year (optional)</label>
+            <input
+              value={item.year ?? ""}
+              onChange={(e) => {
+                const next = [...list];
+                next[idx] = { ...item, year: e.target.value };
                 onChange(next);
               }}
             />

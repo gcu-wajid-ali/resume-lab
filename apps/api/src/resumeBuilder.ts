@@ -27,6 +27,9 @@ export function buildSectionsFromProfile(profile: Profile): ResumeSection[] {
       linkedIn: identity.linkedIn ?? "",
       portfolio: identity.portfolio ?? "",
       headline: identity.headline ?? "",
+      contact: [identity.email, identity.phone, identity.location]
+        .filter(Boolean)
+        .join(" · "),
     },
   });
 
@@ -136,10 +139,15 @@ export function resumeToMarkdown(resume: Resume): string {
     if (section.type === "header") {
       const c = section.content as Record<string, string>;
       lines.push(`# ${c.fullName || "Untitled"}`);
-      const contact = [c.email, c.phone, c.location, c.linkedIn, c.portfolio]
-        .filter(Boolean)
-        .join(" · ");
-      if (contact) lines.push(contact);
+      const contact =
+        c.contact?.trim() ||
+        [c.email, c.phone, c.location].filter(Boolean).join(" · ");
+      const extras = [c.linkedIn, c.portfolio].filter(
+        (value) => value && !contact.includes(value),
+      );
+      const headerLine = [contact, ...extras].filter(Boolean).join(" · ");
+      if (c.headline) lines.push(c.headline);
+      if (headerLine) lines.push(headerLine);
       lines.push("");
       continue;
     }

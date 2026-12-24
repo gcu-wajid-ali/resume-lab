@@ -513,9 +513,19 @@ app.post("/api/ai/expand-project", requireAuth, async (req, res) => {
 
 app.post("/api/ai/draft-summary", requireAuth, async (req, res) => {
   const profile = await loadProfile(req.userId!);
+  const { identity } = profile;
+  // Headline and location belong in a CV profile summary. Phone, LinkedIn,
+  // and portfolio stay on the header, so they are omitted from this prompt.
+  const summaryProfile = {
+    fullName: identity.fullName,
+    email: identity.email,
+    headline: identity.headline ?? "",
+    location: identity.location ?? "",
+    summary: identity.summary ?? "",
+  };
   await aiRoute(
     AI_SYSTEM.summary,
-    `Profile JSON: ${JSON.stringify(profile.identity)}`,
+    `Profile JSON: ${JSON.stringify(summaryProfile)}`,
     res,
   );
 });

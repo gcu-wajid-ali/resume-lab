@@ -31,6 +31,11 @@ export function ResumePreview({
   const rest = sections.filter((s) => s.type !== "header");
 
   const headerContent = (header?.content ?? {}) as Record<string, string>;
+  const contactLine =
+    headerContent.contact?.trim() ||
+    [headerContent.email, headerContent.phone, headerContent.location]
+      .filter(Boolean)
+      .join(" · ");
 
   const isSelected = (sectionId: string, field: string) =>
     selectedTarget?.sectionId === sectionId && selectedTarget?.field === field;
@@ -65,8 +70,10 @@ export function ResumePreview({
     return (c.items ?? []).map((item, i) => {
       const heading = (
         <strong>
-          {item.role || item.name || item.degree} —{" "}
-          {item.organisation || item.institution || ""}
+          {item.name || item.role || item.degree} —{" "}
+          {item.name
+            ? item.role || ""
+            : item.organisation || item.institution || ""}
         </strong>
       );
       const dates = (item.startDate || item.endDate) && (
@@ -201,17 +208,9 @@ export function ResumePreview({
         ) : null}
         <p
           className="hint"
-          {...editProps(
-            header?.id ?? "",
-            "contact",
-            [headerContent.email, headerContent.phone, headerContent.location]
-              .filter(Boolean)
-              .join(" · "),
-          )}
+          {...editProps(header?.id ?? "", "contact", contactLine)}
         >
-          {[headerContent.email, headerContent.phone, headerContent.location]
-            .filter(Boolean)
-            .join(" · ")}
+          {contactLine}
         </p>
       </header>
 

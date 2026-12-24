@@ -8,13 +8,17 @@ export function NewResumePage() {
   const [title, setTitle] = useState("My CV");
   const [templateId, setTemplateId] = useState<TemplateId>("classic");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
   async function create() {
     setBusy(true);
+    setError("");
     try {
       const resume = await api.createResume(title, templateId);
       navigate(`/studio/${resume.id}`);
+    } catch (err) {
+      setError((err as Error).message || "Could not create CV");
     } finally {
       setBusy(false);
     }
@@ -40,6 +44,7 @@ export function NewResumePage() {
           ))}
         </select>
       </div>
+      {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void create()}>
         Generate from profile
       </button>
