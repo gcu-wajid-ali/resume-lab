@@ -2,14 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { templateIds, type TemplateId } from "@resume-lab/shared";
 import { api } from "../api";
-
-const LABELS: Record<TemplateId, string> = {
-  classic: "Classic — serif headline, traditional layout",
-  compact: "Compact — dense single column",
-  modern: "Modern — accent rule under name",
-  sidebar: "Sidebar — skills in left column",
-  timeline: "Timeline — vertical accent markers",
-};
+import { TEMPLATE_LABELS } from "../templates";
 
 export function NewResumePage() {
   const [title, setTitle] = useState("My CV");
@@ -42,7 +35,7 @@ export function NewResumePage() {
         >
           {templateIds.map((id) => (
             <option key={id} value={id}>
-              {LABELS[id]}
+              {TEMPLATE_LABELS[id]}
             </option>
           ))}
         </select>

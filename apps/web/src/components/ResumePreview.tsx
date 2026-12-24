@@ -10,6 +10,8 @@ type Props = {
   onSelectTarget?: (sectionId: string, field: string, currentText: string) => void;
 };
 
+const SPLIT_LEFT = new Set(["summary", "education", "skills", "extras"]);
+
 function orderedSections(resume: Resume): ResumeSection[] {
   return resume.sectionOrder
     .map((id) => resume.sections.find((s) => s.id === id))
@@ -82,13 +84,13 @@ export function ResumePreview({
     ));
   };
 
-  const mainBody = (
+  const renderSections = (list: ResumeSection[]) => (
     <>
-      {rest.map((section) => {
+      {list.map((section) => {
         if (section.type === "summary") {
           const text = (section.content as { text?: string }).text ?? "";
           return (
-            <section key={section.id}>
+            <section key={section.id} className="cv-summary">
               <h2>{section.title}</h2>
               <p {...editProps(section.id, "summaryText", text)}>{text}</p>
             </section>
@@ -141,9 +143,14 @@ export function ResumePreview({
     </>
   );
 
+  const mainBody = renderSections(rest);
+
   const skillsSection = rest.find((s) => s.type === "skills");
   const sidebarSkills =
     (skillsSection?.content as { flat?: string[] })?.flat?.join(", ") ?? "";
+
+  const splitLeft = rest.filter((s) => SPLIT_LEFT.has(s.type));
+  const splitRight = rest.filter((s) => !SPLIT_LEFT.has(s.type));
 
   return (
     <div className={`preview-pane template-${tpl}`}>
@@ -181,6 +188,11 @@ export function ResumePreview({
             <p>{sidebarSkills}</p>
           </div>
           <div>{mainBody}</div>
+        </div>
+      ) : tpl === "split" ? (
+        <div className="template-split-grid">
+          <div className="split-col">{renderSections(splitLeft)}</div>
+          <div className="split-col">{renderSections(splitRight)}</div>
         </div>
       ) : (
         mainBody
