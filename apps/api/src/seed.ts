@@ -1,23 +1,22 @@
 import bcrypt from "bcryptjs";
-import type Database from "better-sqlite3";
+import type { PrismaClient } from "./generated/prisma/client.js";
 import { ProfileSchema } from "@resume-lab/shared";
+import { toJson } from "./db.js";
 import { newId, nowIso } from "./util.js";
 
-export function seedDemoUser(
-  db: Database.Database,
+export async function seedDemoUser(
+  prisma: PrismaClient,
   email: string,
   password: string,
-): void {
-  const existing = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(email) as { id: string } | undefined;
+): Promise<void> {
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
   if (existing) return;
 
   const id = newId();
   const hash = bcrypt.hashSync(password, 10);
-  db.prepare(
-    "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
-  ).run(id, email, hash, nowIso());
 
   const profile = ProfileSchema.parse({
     identity: {
@@ -91,7 +90,20 @@ export function seedDemoUser(
     onboardingComplete: true,
   });
 
-  db.prepare(
-    "INSERT INTO profiles (user_id, data) VALUES (?, ?)",
-  ).run(id, JSON.stringify(profile));
+  await prisma.$transaction([
+    prisma.user.create({
+      data: {
+        id,
+        email,
+        passwordHash: hash,
+        createdAt: nowIso(),
+      },
+    }),
+    prisma.profile.create({
+      data: {
+        userId: id,
+        data: toJson(profile),
+      },
+    }),
+  ]);
 }
