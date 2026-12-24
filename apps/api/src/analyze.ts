@@ -1,4 +1,4 @@
-import type { AnalysisResult, Resume } from "@resume-lab/shared";
+import { richTextToPlain, type AnalysisResult, type Resume } from "@resume-lab/shared";
 import { resumeToMarkdown } from "./resumeBuilder.js";
 
 const STOP = new Set(
@@ -32,7 +32,11 @@ function collectBullets(resume: Resume): Array<{ sectionId: string; index: numbe
     (c.items ?? []).forEach((item, itemIdx) => {
       const bullets = item.bullets ?? item.highlights ?? [];
       bullets.forEach((text, index) => {
-        out.push({ sectionId: section.id, index: itemIdx * 100 + index, text });
+        out.push({
+          sectionId: section.id,
+          index: itemIdx * 100 + index,
+          text: richTextToPlain(text),
+        });
       });
     });
   }

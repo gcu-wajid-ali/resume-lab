@@ -374,6 +374,7 @@ a:hover {
 
 .section-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
   padding: 0.45rem 0.5rem;
@@ -394,6 +395,67 @@ a:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.section-list .sec-title-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 0.28rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+
+.add-section-form {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.add-section-form input {
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.rich-text-wrap {
+  position: relative;
+}
+
+.rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+}
+
+.rich-text p {
+  margin: 0 0 0.45rem;
+}
+
+.rich-text p:last-child {
+  margin-bottom: 0;
+}
+
+.rich-text ul,
+.rich-text ol {
+  margin: 0.3rem 0 0.55rem;
+  padding-left: 1.15rem;
+}
+
+.preview-pane li .rich-text p {
+  margin: 0;
+}
+
+.rich-text[data-placeholder]:empty::before,
+.rich-text[data-placeholder] p:only-child:has(br:only-child)::before {
+  content: attr(data-placeholder);
+  color: #9aa3b2;
 }
 
 .ai-actions {
@@ -671,7 +733,8 @@ a:hover {
   padding-bottom: 0;
 }
 
-.template-editorial .cv-summary p {
+.template-editorial .cv-summary p,
+.template-editorial .cv-summary .rich-text {
   font-family: var(--serif);
   font-size: 1.05rem;
   line-height: 1.55;
@@ -869,7 +932,8 @@ a:hover {
   font-family: var(--serif);
 }
 
-.template-folio .cv-summary p::first-letter {
+.template-folio .cv-summary p::first-letter,
+.template-folio .cv-summary .rich-text p:first-child::first-letter {
   float: left;
   font-size: 2.6rem;
   line-height: 0.85;

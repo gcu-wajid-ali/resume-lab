@@ -20,6 +20,8 @@ import {
   ResumeSectionSchema,
   TemplateIdSchema,
   AnalysisResultSchema,
+  sanitizeResumeSections,
+  sanitizeRichText,
   type Profile,
   type Resume,
 } from "@resume-lab/shared";
@@ -269,6 +271,9 @@ app.patch("/api/resumes/:id", requireAuth, async (req, res) => {
   let updated: Resume = {
     ...resume,
     ...patch.data,
+    sections: patch.data.sections
+      ? sanitizeResumeSections(patch.data.sections)
+      : resume.sections,
     updatedAt: nowIso(),
   } as Resume;
   if (patch.data.templateId && patch.data.templateId !== resume.templateId) {
@@ -563,7 +568,10 @@ app.post("/api/ai/apply", requireAuth, async (req, res) => {
   const sections = resume.sections.map((s) => {
     if (s.id !== body.data.sectionId) return s;
     if (body.data.field === "summaryText") {
-      return { ...s, content: { ...s.content, text: body.data.value } };
+      return { ...s, content: { ...s.content, text: sanitizeRichText(body.data.value) } };
+    }
+    if (body.data.field === "customBody") {
+      return { ...s, content: { ...s.content, body: sanitizeRichText(body.data.value) } };
     }
     // field format: bullet:<itemIndex>:<bulletIndex>
     if (body.data.field.startsWith("bullet:")) {
@@ -574,7 +582,7 @@ app.post("/api/ai/apply", requireAuth, async (req, res) => {
       const items = (c.items ?? []).map((item, i) => {
         if (i !== itemIdx) return item;
         const bullets = [...(item.bullets ?? item.highlights ?? [])];
-        bullets[bulletIdx] = body.data.value;
+        bullets[bulletIdx] = sanitizeRichText(body.data.value);
         return { ...item, bullets };
       });
       return { ...s, content: { ...c, items } };
