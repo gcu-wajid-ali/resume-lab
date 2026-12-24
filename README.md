@@ -1,6 +1,6 @@
 # Student Resume Lab
 
-Full-stack **student CV builder**: onboarding wizard → ten templates → inline-edit studio → JD match analysis → Markdown / print PDF. Optional Groq writing assists (offline stubs without a key).
+Full-stack **student CV builder**: onboarding wizard → fifteen templates → inline-edit studio → JD match analysis → Markdown / print PDF. Optional Groq writing assists (offline stubs without a key).
 
 Built as original portfolio work — **not** the AskHWU FAQ chatbot, and **not affiliated** with any university or employer.
 
@@ -8,7 +8,7 @@ Built as original portfolio work — **not** the AskHWU FAQ chatbot, and **not a
 
 ## Pitch
 
-Collect name, contact, degree, skills, projects, and experience in a wizard. Generate a resume from that profile, edit text **inline** on the live preview, switch among ten templates without losing content, analyse a pasted job description, and export.
+Collect name, contact, degree, skills, projects, and experience in a wizard. Generate a resume from that profile, edit text **inline** on the live preview, switch among fifteen templates without losing content, analyse a pasted job description, and export.
 
 ## Quick start
 
@@ -52,7 +52,7 @@ Leave the SQLite file in place as a backup. Do not delete it. Start the API afte
 
 ## Templates
 
-`classic` · `compact` · `modern` · `sidebar` · `timeline` · `academic` · `banner` · `split` · `mono` · `editorial`
+`classic` · `compact` · `modern` · `sidebar` · `timeline` · `academic` · `banner` · `split` · `mono` · `editorial` · `minimal` · `ledger` · `pills` · `swiss` · `folio`
 
 ## Stack
 

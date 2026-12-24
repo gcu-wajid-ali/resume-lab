@@ -11,4 +11,9 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   split: "Split — two-column body",
   mono: "Mono — technical monospace",
   editorial: "Editorial — display name, pull-quote summary",
+  minimal: "Minimal — airy type, hairline labels",
+  ledger: "Ledger — dates aligned to the right",
+  pills: "Pills — skills shown as chips",
+  swiss: "Swiss — bold grid, red accent bars",
+  folio: "Folio — cream paper, gold rules",
 };
