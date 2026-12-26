@@ -126,6 +126,7 @@ export type Resume = z.infer<typeof ResumeSchema>;
 
 export const AnalysisResultSchema = z.object({
   score: z.number().min(0).max(100),
+  explanation: z.string().optional(),
   matchedKeywords: z.array(z.string()),
   missingKeywords: z.array(z.string()),
   strengths: z.array(z.string()),

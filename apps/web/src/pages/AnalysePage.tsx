@@ -48,6 +48,10 @@ export function AnalysePage() {
       <div className="card">
         <h1 style={{ fontFamily: "var(--serif)" }}>Analyse against role</h1>
         <p className="hint">CV: {resume?.title ?? "…"}</p>
+        <p className="hint">
+          Scores this CV against the job description with the writing model when a key is
+          set. If the model is unavailable, the score uses keyword overlap.
+        </p>
         <div className="field">
           <label>Job description</label>
           <textarea value={jd} onChange={(e) => setJd(e.target.value)} rows={12} />
@@ -82,7 +86,10 @@ export function AnalysePage() {
       {result ? (
         <div className="card">
           <p className="score-ring">{result.score}</p>
-          <p className="hint">Match score from keyword overlap with the job description</p>
+          <p className="hint">
+            {result.explanation ??
+              "Match score against the job description"}
+          </p>
           <h3>Matched keywords</h3>
           <p>
             {result.matchedKeywords.map((k) => (

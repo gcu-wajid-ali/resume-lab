@@ -1,6 +1,6 @@
 # Student Resume Lab
 
-Full-stack **student CV builder**: onboarding wizard → fifteen templates → inline-edit studio → JD match analysis → Markdown / print PDF. Optional Groq writing assists (offline stubs without a key).
+Full-stack **student CV builder**: onboarding wizard → fifteen templates → inline-edit studio → JD match analysis → Markdown / print PDF. Optional Groq writing assists and JD scoring (offline stubs and keyword overlap without a key).
 
 Built as original portfolio work — **not** the AskHWU FAQ chatbot, and **not affiliated** with any university or employer.
 
@@ -62,7 +62,7 @@ Leave the SQLite file in place as a backup. Do not delete it. Start the API afte
 | API | Express, TypeScript, Prisma ORM 7, PostgreSQL |
 | Shared | Zod schemas and types |
 | Auth | bcryptjs, httpOnly session cookie |
-| AI | Groq (`openai/gpt-oss-20b`) or deterministic stubs |
+| AI | Groq (`openai/gpt-oss-20b`) for writing assists and JD match, or deterministic stubs / keyword overlap |
 
 ## Scripts
 
@@ -73,7 +73,7 @@ Leave the SQLite file in place as a backup. Do not delete it. Start the API afte
 | `npm run dev:web` | UI on `:5177` |
 | `npm run migrate -w @resume-lab/api` | Apply Prisma migrations to Postgres |
 | `npm run copy-sqlite` | One-shot copy from `apps/api/data/resume-lab.db` into Postgres |
-| `npm run eval` | Stub analyser fixtures |
+| `npm run eval` | Stub analyser fixtures (keyword-overlap fallback) |
 | `npm test` | Unit / shared checks (if present) |
 
 ## Licence

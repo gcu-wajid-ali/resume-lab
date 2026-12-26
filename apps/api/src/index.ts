@@ -35,7 +35,7 @@ import {
   resumeToMarkdown,
   switchTemplateKeepContent,
 } from "./resumeBuilder.js";
-import { analyseResumeAgainstJd } from "./analyze.js";
+import { analyseResumeAgainstJdWithLlm } from "./analyze.js";
 import { AI_SYSTEM, groqComplete } from "./ai.js";
 import { createSnapshot, getSnapshotResume, listSnapshots } from "./snapshots.js";
 import { newId, nowIso } from "./util.js";
@@ -386,7 +386,12 @@ app.post("/api/analyze", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
-  const result = analyseResumeAgainstJd(resume, body.data.jobDescription);
+  const result = await analyseResumeAgainstJdWithLlm(
+    resume,
+    body.data.jobDescription,
+    GROQ_API_KEY,
+    GROQ_MODEL,
+  );
   AnalysisResultSchema.parse(result);
   const id = newId();
   await prisma.analysis.create({
