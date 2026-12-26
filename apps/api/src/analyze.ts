@@ -1,4 +1,5 @@
 import { richTextToPlain, type AnalysisResult, type Resume } from "@resume-lab/shared";
+import { AI_SYSTEM, groqComplete, hasLlmKey } from "./ai.js";
 import { resumeToMarkdown } from "./resumeBuilder.js";
 
 const STOP = new Set(
@@ -58,6 +59,9 @@ export function analyseResumeAgainstJd(
     ? matchedKeywords.length / jdKeywords.length
     : 0;
   const score = Math.round(Math.min(100, 35 + coverage * 55 + Math.min(matchedKeywords.length, 10)));
+  const explanation = jdKeywords.length
+    ? `Keyword overlap: ${matchedKeywords.length} of ${jdKeywords.length} job-description terms appear in this CV.`
+    : "Keyword overlap could not find usable terms in the job description.";
 
   const strengths: string[] = [];
   if (matchedKeywords.length >= 5) {
@@ -96,10 +100,92 @@ export function analyseResumeAgainstJd(
 
   return {
     score,
+    explanation,
     matchedKeywords,
     missingKeywords,
     strengths,
     gaps,
     bulletSuggestions,
   };
+}
+
+function extractJsonObject(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced?.[1] ?? trimmed).trim();
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(candidate.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+function asStringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const items = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  return items.length ? items : undefined;
+}
+
+function parseLlmAnalysis(raw: string): {
+  score: number;
+  explanation: string;
+  strengths?: string[];
+  gaps?: string[];
+} | null {
+  const parsed = extractJsonObject(raw);
+  if (!parsed || typeof parsed !== "object") return null;
+  const obj = parsed as Record<string, unknown>;
+  const scoreNum =
+    typeof obj.score === "number"
+      ? obj.score
+      : typeof obj.score === "string"
+        ? Number(obj.score)
+        : NaN;
+  const explanation =
+    typeof obj.explanation === "string" ? obj.explanation.trim() : "";
+  if (!Number.isFinite(scoreNum) || !explanation) return null;
+  return {
+    score: Math.max(0, Math.min(100, Math.round(scoreNum))),
+    explanation,
+    strengths: asStringList(obj.strengths),
+    gaps: asStringList(obj.gaps),
+  };
+}
+
+export async function analyseResumeAgainstJdWithLlm(
+  resume: Resume,
+  jobDescription: string,
+  apiKey: string | undefined,
+  model: string,
+): Promise<AnalysisResult> {
+  const fallback = analyseResumeAgainstJd(resume, jobDescription);
+  if (!hasLlmKey(apiKey, model)) return fallback;
+
+  try {
+    const cvText = resumeToMarkdown(resume);
+    const raw = await groqComplete(
+      apiKey,
+      model,
+      AI_SYSTEM.analyse,
+      `CV:\n${cvText}\n\nJob description:\n${jobDescription}`,
+    );
+    const parsed = parseLlmAnalysis(raw);
+    if (!parsed) return fallback;
+    return {
+      ...fallback,
+      score: parsed.score,
+      explanation: parsed.explanation,
+      strengths: parsed.strengths ?? fallback.strengths,
+      gaps: parsed.gaps ?? fallback.gaps,
+    };
+  } catch {
+    return fallback;
+  }
 }
