@@ -12,6 +12,24 @@ Collect name, contact, degree, skills, projects, and experience in a wizard. Gen
 
 ## Quick start
 
+Postgres 14 must be running on `127.0.0.1:5433` before the API starts. The start commands ask for the Mac password.
+
+```bash
+sudo launchctl bootstrap system /Library/LaunchDaemons/postgresql-14.plist
+```
+
+If that service is already loaded:
+
+```bash
+sudo -u postgres /Library/PostgreSQL/14/bin/pg_ctl -D /Library/PostgreSQL/14/data start
+```
+
+Check:
+
+```bash
+/Library/PostgreSQL/14/bin/pg_isready -h 127.0.0.1 -p 5433
+```
+
 ```bash
 cd /Users/wajidali/Projects/resume-lab
 cp .env.example .env
