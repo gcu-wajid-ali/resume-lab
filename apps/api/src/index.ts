@@ -35,6 +35,7 @@ import {
   resumeToMarkdown,
   switchTemplateKeepContent,
 } from "./resumeBuilder.js";
+import { syncResumeFromProfile } from "./profileResumeSync.js";
 import { analyseResumeAgainstJdWithLlm } from "./analyze.js";
 import { AI_SYSTEM, groqComplete } from "./ai.js";
 import { createSnapshot, getSnapshotResume, listSnapshots } from "./snapshots.js";
@@ -200,8 +201,36 @@ app.patch("/api/profile", requireAuth, async (req, res) => {
     },
   });
   await persistProfile(req.userId!, merged);
+  await syncExistingResumesFromProfile(req.userId!, current, merged);
   res.json(merged);
 });
+
+async function syncExistingResumesFromProfile(
+  userId: string,
+  oldProfile: Profile,
+  newProfile: Profile,
+) {
+  const rows = await prisma.resume.findMany({
+    where: { userId },
+  });
+  for (const row of rows) {
+    const resume = ResumeSchema.parse({
+      id: row.id,
+      userId: row.userId,
+      title: row.title,
+      templateId: row.templateId,
+      sectionOrder: asJson(row.sectionOrder),
+      sections: asJson(row.sections),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    });
+    const synced = syncResumeFromProfile(resume, oldProfile, newProfile);
+    if (JSON.stringify(synced.sections) === JSON.stringify(resume.sections)) {
+      continue;
+    }
+    await persistResume({ ...synced, updatedAt: nowIso() });
+  }
+}
 
 app.get("/api/resumes", requireAuth, async (req, res) => {
   const rows = await prisma.resume.findMany({

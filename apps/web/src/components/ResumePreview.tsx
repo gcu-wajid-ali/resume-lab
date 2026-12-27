@@ -1,6 +1,6 @@
 import type { FocusEvent } from "react";
 import type { Resume, ResumeSection, TemplateId } from "@resume-lab/shared";
-import { richTextToPlain } from "@resume-lab/shared";
+import { formatHeaderContact, formatItemDates, richTextToPlain } from "@resume-lab/shared";
 import { RichTextEditor } from "./RichTextEditor";
 
 type Props = {
@@ -38,11 +38,7 @@ export function ResumePreview({
   const rest = sections.filter((s) => s.type !== "header");
 
   const headerContent = (header?.content ?? {}) as Record<string, string>;
-  const contactLine =
-    headerContent.contact?.trim() ||
-    [headerContent.email, headerContent.phone, headerContent.location]
-      .filter(Boolean)
-      .join(" · ");
+  const contactLine = formatHeaderContact(headerContent);
 
   const isSelected = (sectionId: string, field: string) =>
     selectedTarget?.sectionId === sectionId && selectedTarget?.field === field;
@@ -72,6 +68,8 @@ export function ResumePreview({
         highlights?: string[];
         startDate?: string;
         endDate?: string;
+        startYear?: string;
+        endYear?: string;
       }>;
     };
     return (c.items ?? []).map((item, i) => {
@@ -83,11 +81,8 @@ export function ResumePreview({
             : item.organisation || item.institution || ""}
         </strong>
       );
-      const dates = (item.startDate || item.endDate) && (
-        <div className="hint">
-          {[item.startDate, item.endDate].filter(Boolean).join(" – ")}
-        </div>
-      );
+      const dateText = formatItemDates(item as Record<string, unknown>);
+      const dates = dateText ? <div className="hint">{dateText}</div> : null;
       return (
         <div
           key={i}

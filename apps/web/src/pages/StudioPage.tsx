@@ -169,15 +169,11 @@ export function StudioPage() {
       }
       if (field === "contact") {
         const contact = value.replace(/\s+/g, " ").trim();
-        const parts = contact.split("·").map((part) => part.trim()).filter(Boolean);
         return {
           ...s,
           content: {
             ...s.content,
             contact,
-            email: parts[0] ?? "",
-            phone: parts[1] ?? "",
-            location: parts.slice(2).join(" · "),
           },
         };
       }

@@ -1,4 +1,6 @@
 import {
+  formatHeaderContact,
+  formatItemDates,
   richTextToMarkdown,
   type Profile,
   type Resume,
@@ -140,13 +142,7 @@ export function resumeToMarkdown(resume: Resume): string {
     if (section.type === "header") {
       const c = section.content as Record<string, string>;
       lines.push(`# ${c.fullName || "Untitled"}`);
-      const contact =
-        c.contact?.trim() ||
-        [c.email, c.phone, c.location].filter(Boolean).join(" · ");
-      const extras = [c.linkedIn, c.portfolio].filter(
-        (value) => value && !contact.includes(value),
-      );
-      const headerLine = [contact, ...extras].filter(Boolean).join(" · ");
+      const headerLine = formatHeaderContact(c);
       if (c.headline) lines.push(c.headline);
       if (headerLine) lines.push(headerLine);
       lines.push("");
@@ -177,6 +173,8 @@ export function resumeToMarkdown(resume: Resume): string {
           .filter((x) => typeof x === "string" && x)
           .join(" — ");
         if (heading) lines.push(`### ${heading}`);
+        const dates = formatItemDates(item);
+        if (dates) lines.push(dates);
         const bullets = (item.bullets ?? item.highlights) as string[] | undefined;
         if (bullets?.length) {
           for (const b of bullets) lines.push(`- ${richTextToMarkdown(b)}`);

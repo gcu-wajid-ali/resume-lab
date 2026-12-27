@@ -188,3 +188,9 @@ export {
   sanitizeRichText,
   toEditorHtml,
 } from "./richText.js";
+
+export {
+  formatHeaderContact,
+  formatItemDates,
+  generatedContactLine,
+} from "./resumeDisplay.js";

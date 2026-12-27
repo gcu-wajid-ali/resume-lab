@@ -12,7 +12,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "test": "tsx --test src/resumeDisplay.test.ts"
   },
   "dependencies": {
     "zod": "^3.24.1"
