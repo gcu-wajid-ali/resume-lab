@@ -60,9 +60,9 @@ export function ProfilePage() {
     <div>
       <h1 className="page-title">Your profile</h1>
       <p className="hint">
-        Same fields as the onboarding wizard — edit everything here any time. Changes feed new CVs
-        via “generate from profile”. Phone, location, LinkedIn, portfolio, and headline are stored
-        on your Postgres profile.
+        Same fields as the onboarding wizard — edit everything here any time. Saving updates
+        matching details on existing CVs, and new CVs still start from this profile. Phone,
+        location, LinkedIn, portfolio, and headline are stored on your Postgres profile.
       </p>
       {saved ? <p style={{ color: "var(--accent)" }}>Saved.</p> : null}
       {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}

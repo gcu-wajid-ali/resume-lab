@@ -514,9 +514,19 @@ a:hover {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 2rem 2.25rem;
-  min-height: 520px;
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  height: auto;
+  overflow: visible;
   box-shadow: 0 2px 0 rgba(12, 18, 34, 0.04);
   color: #111827;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(297mm - 1px),
+    rgba(12, 18, 34, 0.12) calc(297mm - 1px),
+    rgba(12, 18, 34, 0.12) 297mm
+  );
 }
 
 .preview-pane h2 {
@@ -632,7 +642,7 @@ a:hover {
 
 .template-banner {
   padding: 0 0 1.75rem;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .template-banner header {
@@ -899,7 +909,7 @@ a:hover {
 }
 
 .template-folio {
-  background: #f6efe0;
+  background-color: #f6efe0;
   color: #3b2f22;
   font-family: var(--serif);
   box-shadow: inset 0 0 0 1px #e4d3b0;
@@ -1022,10 +1032,12 @@ a:hover {
 }
 
 .print-root {
-  max-width: 800px;
+  max-width: 210mm;
   margin: 0 auto;
   padding: 2rem;
   background: #fff;
+  height: auto;
+  overflow: visible;
 }
 
 @keyframes rise {
@@ -1049,6 +1061,21 @@ a:hover {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  .print-root,
+  .preview-pane,
+  .preview-shell {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
   body {
     background: #fff;
   }
@@ -1064,6 +1091,16 @@ a:hover {
     box-shadow: none;
     padding: 0;
     background: #fff;
+    background-image: none;
+    width: auto;
+    min-height: 0;
+  }
+
+  .preview-pane .tl-item,
+  .preview-pane .ledger-item,
+  .preview-pane li {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .template-banner header,
