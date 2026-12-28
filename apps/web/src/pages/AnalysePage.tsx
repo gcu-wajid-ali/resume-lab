@@ -129,12 +129,16 @@ export function AnalysePage() {
                 disabled={!analysisId}
                 onClick={async () => {
                   if (!analysisId) return;
-                  await api.applySuggestion(analysisId, {
-                    sectionId: b.sectionId,
-                    bulletIndex: b.bulletIndex,
-                    suggested: b.suggested,
-                  });
-                  alert("Applied — snapshot saved on server.");
+                  try {
+                    await api.applySuggestion(analysisId, {
+                      sectionId: b.sectionId,
+                      bulletIndex: b.bulletIndex,
+                      suggested: b.suggested,
+                    });
+                    alert("Applied — snapshot saved on server.");
+                  } catch (err) {
+                    alert((err as Error).message || "Could not apply this suggestion");
+                  }
                 }}
               >
                 Apply suggestion

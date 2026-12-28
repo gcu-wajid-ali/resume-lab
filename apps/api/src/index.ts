@@ -21,7 +21,6 @@ import {
   TemplateIdSchema,
   AnalysisResultSchema,
   sanitizeResumeSections,
-  sanitizeRichText,
   type Profile,
   type Resume,
 } from "@resume-lab/shared";
@@ -40,9 +39,21 @@ import { analyseResumeAgainstJdWithLlm } from "./analyze.js";
 import { AI_SYSTEM, groqComplete } from "./ai.js";
 import { createSnapshot, getSnapshotResume, listSnapshots } from "./snapshots.js";
 import { newId, nowIso } from "./util.js";
+import { asyncRoute, errorHandler } from "./http.js";
+import {
+  applyResumeEdit,
+  bulletTargetFromAnalysisIndex,
+  parseAiEditTarget,
+} from "./resumeEdits.js";
 
+const DEV_SESSION_SECRET = "dev-secret-change-me";
 const PORT = Number(process.env.PORT ?? 8787);
-const SESSION_SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-me";
+const SESSION_SECRET = process.env.SESSION_SECRET?.trim() || DEV_SESSION_SECRET;
+
+if (process.env.NODE_ENV === "production" && SESSION_SECRET === DEV_SESSION_SECRET) {
+  console.error("SESSION_SECRET must be set to a private value in production.");
+  process.exit(1);
+}
 const DEMO_EMAIL = process.env.DEMO_EMAIL ?? "demo@resume-lab.local";
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "demo1234";
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
@@ -134,7 +145,7 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "student-resume-lab" });
 });
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", asyncRoute(async (req, res) => {
   const body = z
     .object({ email: z.string().email(), password: z.string().min(6) })
     .safeParse(req.body);
@@ -149,9 +160,9 @@ app.post("/api/auth/register", async (req, res) => {
   }
   req.session = { userId: result.id };
   res.json({ ok: true });
-});
+}));
 
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", asyncRoute(async (req, res) => {
   const body = z
     .object({ email: z.string().email(), password: z.string() })
     .safeParse(req.body);
@@ -166,14 +177,14 @@ app.post("/api/auth/login", async (req, res) => {
   }
   req.session = { userId: result.id };
   res.json({ ok: true });
-});
+}));
 
 app.post("/api/auth/logout", (req, res) => {
   req.session = null;
   res.json({ ok: true });
 });
 
-app.get("/api/auth/me", requireAuth, async (req, res) => {
+app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.userId! },
     select: { id: true, email: true, createdAt: true },
@@ -184,15 +195,15 @@ app.get("/api/auth/me", requireAuth, async (req, res) => {
       : user,
     profile: await loadProfile(req.userId!),
   });
-});
+}));
 
-app.get("/api/profile", requireAuth, async (req, res) => {
+app.get("/api/profile", requireAuth, asyncRoute(async (req, res) => {
   res.json(await loadProfile(req.userId!));
-});
+}));
 
-app.patch("/api/profile", requireAuth, async (req, res) => {
+app.patch("/api/profile", requireAuth, asyncRoute(async (req, res) => {
   const current = await loadProfile(req.userId!);
-  const merged = ProfileSchema.parse({
+  const parsed = ProfileSchema.safeParse({
     ...current,
     ...req.body,
     identity: {
@@ -200,10 +211,15 @@ app.patch("/api/profile", requireAuth, async (req, res) => {
       ...(req.body?.identity ?? {}),
     },
   });
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid profile" });
+    return;
+  }
+  const merged = parsed.data;
   await persistProfile(req.userId!, merged);
   await syncExistingResumesFromProfile(req.userId!, current, merged);
   res.json(merged);
-});
+}));
 
 async function syncExistingResumesFromProfile(
   userId: string,
@@ -232,7 +248,7 @@ async function syncExistingResumesFromProfile(
   }
 }
 
-app.get("/api/resumes", requireAuth, async (req, res) => {
+app.get("/api/resumes", requireAuth, asyncRoute(async (req, res) => {
   const rows = await prisma.resume.findMany({
     where: { userId: req.userId! },
     orderBy: { updatedAt: "desc" },
@@ -246,9 +262,9 @@ app.get("/api/resumes", requireAuth, async (req, res) => {
       updatedAt: r.updatedAt,
     })),
   );
-});
+}));
 
-app.post("/api/resumes", requireAuth, async (req, res) => {
+app.post("/api/resumes", requireAuth, asyncRoute(async (req, res) => {
   const body = z
     .object({
       title: z.string().min(1).default("My CV"),
@@ -268,18 +284,18 @@ app.post("/api/resumes", requireAuth, async (req, res) => {
   );
   await persistResume(resume);
   res.status(201).json(resume);
-});
+}));
 
-app.get("/api/resumes/:id", requireAuth, async (req, res) => {
+app.get("/api/resumes/:id", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
   res.json(resume);
-});
+}));
 
-app.patch("/api/resumes/:id", requireAuth, async (req, res) => {
+app.patch("/api/resumes/:id", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
@@ -310,9 +326,9 @@ app.patch("/api/resumes/:id", requireAuth, async (req, res) => {
   }
   await persistResume(updated);
   res.json(updated);
-});
+}));
 
-app.delete("/api/resumes/:id", requireAuth, async (req, res) => {
+app.delete("/api/resumes/:id", requireAuth, asyncRoute(async (req, res) => {
   const info = await prisma.resume.deleteMany({
     where: { id: param(req.params.id), userId: req.userId! },
   });
@@ -321,9 +337,9 @@ app.delete("/api/resumes/:id", requireAuth, async (req, res) => {
     return;
   }
   res.json({ ok: true });
-});
+}));
 
-app.post("/api/resumes/:id/duplicate", requireAuth, async (req, res) => {
+app.post("/api/resumes/:id/duplicate", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
@@ -338,9 +354,9 @@ app.post("/api/resumes/:id/duplicate", requireAuth, async (req, res) => {
   };
   await persistResume(copy);
   res.status(201).json(copy);
-});
+}));
 
-app.get("/api/resumes/:id/markdown", requireAuth, async (req, res) => {
+app.get("/api/resumes/:id/markdown", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
@@ -353,18 +369,18 @@ app.get("/api/resumes/:id/markdown", requireAuth, async (req, res) => {
     `attachment; filename="${resume.title.replace(/[^a-z0-9-_]/gi, "_")}.md"`,
   );
   res.send(md);
-});
+}));
 
-app.get("/api/resumes/:id/snapshots", requireAuth, async (req, res) => {
+app.get("/api/resumes/:id/snapshots", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
   res.json(await listSnapshots(prisma, resume.id));
-});
+}));
 
-app.post("/api/resumes/:id/snapshots", requireAuth, async (req, res) => {
+app.post("/api/resumes/:id/snapshots", requireAuth, asyncRoute(async (req, res) => {
   const resume = await getResume(req.userId!, param(req.params.id));
   if (!resume) {
     res.status(404).json({ error: "Resume not found" });
@@ -375,9 +391,9 @@ app.post("/api/resumes/:id/snapshots", requireAuth, async (req, res) => {
     "Manual snapshot";
   const id = await createSnapshot(prisma, resume, label);
   res.status(201).json({ id });
-});
+}));
 
-app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, async (req, res) => {
+app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, asyncRoute(async (req, res) => {
   const resumeId = param(req.params.id);
   const current = await getResume(req.userId!, resumeId);
   if (!current) {
@@ -397,9 +413,9 @@ app.post("/api/resumes/:id/snapshots/:snapshotId/restore", requireAuth, async (r
   const merged: Resume = { ...restored, updatedAt: nowIso() };
   await persistResume(merged);
   res.json(merged);
-});
+}));
 
-app.post("/api/analyze", requireAuth, async (req, res) => {
+app.post("/api/analyze", requireAuth, asyncRoute(async (req, res) => {
   const body = z
     .object({
       resumeId: z.string(),
@@ -434,9 +450,9 @@ app.post("/api/analyze", requireAuth, async (req, res) => {
     },
   });
   res.json({ id, result });
-});
+}));
 
-app.get("/api/analyses", requireAuth, async (req, res) => {
+app.get("/api/analyses", requireAuth, asyncRoute(async (req, res) => {
   const rows = await prisma.analysis.findMany({
     where: { userId: req.userId! },
     orderBy: { createdAt: "desc" },
@@ -458,14 +474,14 @@ app.get("/api/analyses", requireAuth, async (req, res) => {
       createdAt: r.createdAt,
     })),
   );
-});
+}));
 
-app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, async (req, res) => {
+app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, asyncRoute(async (req, res) => {
   const body = z
     .object({
       sectionId: z.string(),
-      bulletIndex: z.number(),
-      suggested: z.string(),
+      bulletIndex: z.number().int().nonnegative(),
+      suggested: z.string().min(1),
     })
     .safeParse(req.body);
   if (!body.success) {
@@ -487,33 +503,21 @@ app.post("/api/analyze/:analysisId/apply-suggestion", requireAuth, async (req, r
     res.status(404).json({ error: "Resume not found" });
     return;
   }
+  const edited = applyResumeEdit(
+    resume,
+    body.data.sectionId,
+    bulletTargetFromAnalysisIndex(body.data.bulletIndex),
+    body.data.suggested,
+  );
+  if (!edited) {
+    res.status(404).json({ error: "That bullet no longer exists on this CV" });
+    return;
+  }
   await createSnapshot(prisma, resume, "Before analysis suggestion");
-  const sections = resume.sections.map((section) => {
-    if (section.id !== body.data.sectionId) return section;
-    const c = { ...section.content } as { items?: Array<Record<string, unknown>> };
-    if (!c.items) return section;
-    const itemIndex = Math.floor(body.data.bulletIndex / 100);
-    const bulletIdx = body.data.bulletIndex % 100;
-    const items = c.items.map((item, idx) => {
-      if (idx !== itemIndex) return item;
-      const bullets = [...((item.bullets as string[]) ?? [])];
-      if (bullets[bulletIdx] !== undefined) {
-        bullets[bulletIdx] = body.data.suggested;
-        return { ...item, bullets };
-      }
-      const highlights = [...((item.highlights as string[]) ?? [])];
-      if (highlights[bulletIdx] !== undefined) {
-        highlights[bulletIdx] = body.data.suggested;
-        return { ...item, highlights };
-      }
-      return item;
-    });
-    return { ...section, content: { ...c, items } };
-  });
-  const updated: Resume = { ...resume, sections, updatedAt: nowIso() };
+  const updated: Resume = { ...edited, updatedAt: nowIso() };
   await persistResume(updated);
   res.json(updated);
-});
+}));
 
 async function aiRoute(
   system: string,
@@ -528,7 +532,7 @@ async function aiRoute(
   }
 }
 
-app.post("/api/ai/rewrite-bullet", requireAuth, async (req, res) => {
+app.post("/api/ai/rewrite-bullet", requireAuth, asyncRoute(async (req, res) => {
   const body = z.object({ bullet: z.string().min(1) }).safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Bullet required" });
@@ -539,18 +543,18 @@ app.post("/api/ai/rewrite-bullet", requireAuth, async (req, res) => {
     `Bullet: ${body.data.bullet}`,
     res,
   );
-});
+}));
 
-app.post("/api/ai/expand-project", requireAuth, async (req, res) => {
+app.post("/api/ai/expand-project", requireAuth, asyncRoute(async (req, res) => {
   const body = z.object({ text: z.string().min(1) }).safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "Text required" });
     return;
   }
   await aiRoute(AI_SYSTEM.project, body.data.text, res);
-});
+}));
 
-app.post("/api/ai/draft-summary", requireAuth, async (req, res) => {
+app.post("/api/ai/draft-summary", requireAuth, asyncRoute(async (req, res) => {
   const profile = await loadProfile(req.userId!);
   const { identity } = profile;
   // Headline and location belong in a CV profile summary. Phone, LinkedIn,
@@ -567,9 +571,9 @@ app.post("/api/ai/draft-summary", requireAuth, async (req, res) => {
     `Profile JSON: ${JSON.stringify(summaryProfile)}`,
     res,
   );
-});
+}));
 
-app.post("/api/ai/cover-letter", requireAuth, async (req, res) => {
+app.post("/api/ai/cover-letter", requireAuth, asyncRoute(async (req, res) => {
   const body = z
     .object({ jobDescription: z.string().optional(), role: z.string().optional() })
     .safeParse(req.body);
@@ -578,9 +582,9 @@ app.post("/api/ai/cover-letter", requireAuth, async (req, res) => {
     `Role: ${body.data?.role ?? "Graduate role"}\nJD: ${body.data?.jobDescription ?? ""}`,
     res,
   );
-});
+}));
 
-app.post("/api/ai/apply", requireAuth, async (req, res) => {
+app.post("/api/ai/apply", requireAuth, asyncRoute(async (req, res) => {
   const body = z
     .object({
       resumeId: z.string(),
@@ -589,7 +593,8 @@ app.post("/api/ai/apply", requireAuth, async (req, res) => {
       value: z.string(),
     })
     .safeParse(req.body);
-  if (!body.success) {
+  const target = body.success ? parseAiEditTarget(body.data.field) : null;
+  if (!body.success || !target) {
     res.status(400).json({ error: "Invalid apply payload" });
     return;
   }
@@ -598,35 +603,18 @@ app.post("/api/ai/apply", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Resume not found" });
     return;
   }
+  const edited = applyResumeEdit(resume, body.data.sectionId, target, body.data.value);
+  if (!edited) {
+    res.status(404).json({ error: "That field no longer exists on this CV" });
+    return;
+  }
   await createSnapshot(prisma, resume, "Before AI apply");
-  const sections = resume.sections.map((s) => {
-    if (s.id !== body.data.sectionId) return s;
-    if (body.data.field === "summaryText") {
-      return { ...s, content: { ...s.content, text: sanitizeRichText(body.data.value) } };
-    }
-    if (body.data.field === "customBody") {
-      return { ...s, content: { ...s.content, body: sanitizeRichText(body.data.value) } };
-    }
-    // field format: bullet:<itemIndex>:<bulletIndex>
-    if (body.data.field.startsWith("bullet:")) {
-      const parts = body.data.field.split(":");
-      const itemIdx = Number(parts[1]);
-      const bulletIdx = Number(parts[2]);
-      const c = s.content as { items?: Array<{ bullets?: string[]; highlights?: string[] }> };
-      const items = (c.items ?? []).map((item, i) => {
-        if (i !== itemIdx) return item;
-        const bullets = [...(item.bullets ?? item.highlights ?? [])];
-        bullets[bulletIdx] = sanitizeRichText(body.data.value);
-        return { ...item, bullets };
-      });
-      return { ...s, content: { ...c, items } };
-    }
-    return { ...s, content: { ...s.content, [body.data.field]: body.data.value } };
-  });
-  const updated: Resume = { ...resume, sections, updatedAt: nowIso() };
+  const updated: Resume = { ...edited, updatedAt: nowIso() };
   await persistResume(updated);
   res.json(updated);
-});
+}));
+
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`Student Resume Lab API listening on http://localhost:${PORT}`);

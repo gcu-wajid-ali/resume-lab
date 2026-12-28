@@ -33,7 +33,7 @@ export async function registerUser(
   });
   if (existing) return { error: "Email already registered" };
   const id = newId();
-  const hash = bcrypt.hashSync(password, 10);
+  const hash = await bcrypt.hash(password, 10);
   await prisma.$transaction([
     prisma.user.create({
       data: {
@@ -64,6 +64,6 @@ export async function loginUser(
     select: { id: true, passwordHash: true },
   });
   if (!row) return null;
-  if (!bcrypt.compareSync(password, row.passwordHash)) return null;
+  if (!(await bcrypt.compare(password, row.passwordHash))) return null;
   return { id: row.id };
 }

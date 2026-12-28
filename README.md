@@ -92,7 +92,7 @@ Leave the SQLite file in place as a backup. Do not delete it. Start the API afte
 | `npm run migrate -w @resume-lab/api` | Apply Prisma migrations to Postgres |
 | `npm run copy-sqlite` | One-shot copy from `apps/api/data/resume-lab.db` into Postgres |
 | `npm run eval` | Stub analyser fixtures (keyword-overlap fallback) |
-| `npm test` | Unit / shared checks (if present) |
+| `npm test` | Shared and API unit tests (also run in CI) |
 
 ## Licence
 
